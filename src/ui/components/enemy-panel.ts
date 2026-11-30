@@ -1,6 +1,6 @@
 import { describeRule } from "../../core/rules";
 import type { StageState } from "../../core/types";
-import { ROUND_STAGES } from "../../data/stages/rounds";
+import { STAGES_PER_ROUND } from "../../data/stages/rounds";
 import type { Game } from "../../state/game";
 import { enemyArt } from "../enemy-art";
 import { escapeHtml } from "../html";
@@ -38,7 +38,7 @@ export function enemyPanel(game: Game, stage: StageState, cast: CastView | null)
       <div class="enemy-image${cast?.hit ? " hit" : ""}" role="img" aria-label="${escapeHtml(stage.name)}">${enemyArt(stage.name)}${cast !== null ? castReadout(cast) : ""}</div>
       <div class="enemy-title">
         <span class="enemy-name">${escapeHtml(stage.name)}</span>
-        <span class="muted">R${game.roundNumber} · ${game.stageIndex + 1}/${ROUND_STAGES.length}</span>
+        <span class="muted">R${game.roundNumber} · ${game.stageIndex + 1}/${STAGES_PER_ROUND}</span>
       </div>
       <div class="damage-meter">
         <label for="stage-hp">${hpLabel(remainingHp, stage.targetHp)}</label>

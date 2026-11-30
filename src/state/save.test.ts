@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { makeState, num, unstable } from "../core/test-helpers";
 import { ELEMENTS } from "../data/cards/elements";
 import { hex } from "../data/cards/modifiers";
-import { ROUND_STAGES } from "../data/stages/rounds";
+import { BOSS_RULES } from "../data/stages/bosses";
+import { STAGES_PER_ROUND } from "../data/stages/rounds";
+import { STARTING_UNLOCKED_SLOTS } from "../data/tuning";
 import {
   applyBuy,
   applyChooseReward,
@@ -57,7 +59,7 @@ function shopGame(): Game {
     shopOffers: [
       { kind: "card", card: hex, price: 20 },
       { kind: "removeUnstable", price: 15 },
-      { kind: "unlockSlot", slot: 3, price: 25 },
+      { kind: "unlockSlot", slot: STARTING_UNLOCKED_SLOTS, price: 25 },
     ],
   };
 }
@@ -103,6 +105,16 @@ describe("serializeGame and deserializeGame", () => {
     expect(roundTrip(game)).toEqual(afterReload(game));
   });
 
+  it("brings back a boss fight with every boss rule", () => {
+    const game = runningGame();
+
+    for (const rule of BOSS_RULES) {
+      const boss = { ...game, stage: { ...game.stage!, rule } };
+
+      expect(roundTrip(boss)).toEqual(afterReload(boss));
+    }
+  });
+
   it("saves cards by id and loads the cards from the data files", () => {
     const game = runningGame();
     const saved = serializeGame(game, 1);
@@ -117,9 +129,8 @@ describe("serializeGame and deserializeGame", () => {
 
   it("brings back the reward screen, including a card waiting for a slot", () => {
     const game = rewardGame();
-    const fullLoadout = [...game.loadout];
-    fullLoadout[2] = hex;
-    const holding = applyChooseReward({ ...game, loadout: fullLoadout }, 0);
+    // both starting slots are full, so a card reward has to wait for the player to pick a slot
+    const holding = applyChooseReward(game, 0);
 
     expect(roundTrip(game)).toEqual(afterReload(game));
     expect(holding.pendingCard).not.toBe(null);
@@ -217,8 +228,8 @@ describe("loading damaged or outdated saves", () => {
   it("rejects cards that do not exist or are the wrong type", () => {
     const game = runningGame();
 
-    expect(deserializeGame(tampered(game, (g) => { g.loadout[2] = "no_such_card"; }))).toBe(null);
-    expect(deserializeGame(tampered(game, (g) => { g.loadout[2] = "fire"; }))).toBe(null);
+    expect(deserializeGame(tampered(game, (g) => { g.loadout[1] = "no_such_card"; }))).toBe(null);
+    expect(deserializeGame(tampered(game, (g) => { g.loadout[1] = "fire"; }))).toBe(null);
     expect(deserializeGame(tampered(game, (g) => { g.element = hex.id; }))).toBe(null);
     expect(deserializeGame(tampered(game, (g) => { g.element = null; }))).toBe(null);
   });
@@ -226,6 +237,7 @@ describe("loading damaged or outdated saves", () => {
   it("rejects a card in a locked slot and a wrong number of slots", () => {
     const game = runningGame();
 
+    expect(deserializeGame(tampered(game, (g) => { g.loadout[2] = hex.id; }))).toBe(null);
     expect(deserializeGame(tampered(game, (g) => { g.loadout[4] = hex.id; }))).toBe(null);
     expect(deserializeGame(tampered(game, (g) => { g.loadout.pop(); }))).toBe(null);
   });
@@ -236,10 +248,10 @@ describe("loading damaged or outdated saves", () => {
     expect(deserializeGame(tampered(game, (g) => { g.gold = -1; }))).toBe(null);
     expect(deserializeGame(tampered(game, (g) => { g.gold = 1.5; }))).toBe(null);
     expect(deserializeGame(tampered(game, (g) => { g.roundNumber = 0; }))).toBe(null);
-    expect(deserializeGame(tampered(game, (g) => { g.stageIndex = ROUND_STAGES.length; }))).toBe(null);
-    expect(deserializeGame(tampered(game, (g) => { g.unlockedSlots = 2; }))).toBe(null);
+    expect(deserializeGame(tampered(game, (g) => { g.stageIndex = STAGES_PER_ROUND; }))).toBe(null);
+    expect(deserializeGame(tampered(game, (g) => { g.unlockedSlots = STARTING_UNLOCKED_SLOTS - 1; }))).toBe(null);
     expect(deserializeGame(tampered(game, (g) => { g.unlockedSlots = 6; }))).toBe(null);
-    expect(deserializeGame(tampered(game, (g) => { g.selectedSlot = 3; }))).toBe(null);
+    expect(deserializeGame(tampered(game, (g) => { g.selectedSlot = STARTING_UNLOCKED_SLOTS; }))).toBe(null);
   });
 
   it("rejects a damaged stage", () => {
@@ -250,6 +262,22 @@ describe("loading damaged or outdated saves", () => {
     expect(deserializeGame(tampered(game, (g) => { g.stage!.drawPile = [{ kind: "wild" } as never]; }))).toBe(null);
     expect(deserializeGame(tampered(game, (g) => { g.stage!.castsRemaining = -1; }))).toBe(null);
     expect(deserializeGame(tampered(game, (g) => { g.stage!.rule = { kind: "teleport" } as never; }))).toBe(null);
+  });
+
+  it("rejects boss rules with impossible numbers", () => {
+    const game = runningGame();
+    const damaged = [
+      { kind: "armor", value: -1 },
+      { kind: "extraUnstable", cards: 1.5 },
+      { kind: "regeneration", heal: -5 },
+      { kind: "backfireCost", casts: 0 },
+      { kind: "sealedSlot", slot: 5 },
+      { kind: "sealedSlot", slot: -1 },
+    ];
+
+    for (const rule of damaged) {
+      expect(deserializeGame(tampered(game, (g) => { g.stage!.rule = rule as never; }))).toBe(null);
+    }
   });
 
   it("rejects a stage that does not fit the screen", () => {

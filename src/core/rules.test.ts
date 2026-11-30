@@ -9,6 +9,7 @@ import { describeRule, getChannelRules } from "./rules";
 import { makeState, num, unstable } from "./test-helpers";
 import type { ChannelRules, Loadout } from "./types";
 import { earth } from "../data/cards/elements";
+import { BOSS_RULES } from "../data/stages/bosses";
 import { DEFAULT_CHANNEL_RULES, UNSTABLE_LIMIT } from "../data/tuning";
 
 const none: Loadout = [null, null, null, null, null];
@@ -33,6 +34,22 @@ describe("getChannelRules", () => {
     expect(getChannelRules(none, { kind: "halfValueAbove", threshold: 5 }).halfValueAbove).toBe(5);
   });
 
+  it("leaves the channel rules alone for the rules that work elsewhere", () => {
+    const elsewhere = [
+      { kind: "silenceElement" },
+      { kind: "armor", value: 20 },
+      { kind: "extraUnstable", cards: 3 },
+      { kind: "regeneration", heal: 30 },
+      { kind: "halfFirstCast" },
+      { kind: "backfireCost", casts: 2 },
+      { kind: "sealedSlot", slot: 0 },
+    ] as const;
+
+    for (const rule of elsewhere) {
+      expect(getChannelRules(none, rule)).toEqual(DEFAULT_CHANNEL_RULES);
+    }
+  });
+
   it("never lets the Unstable limit drop below 1", () => {
     const rules = getChannelRules(none, { kind: "unstableLimitDelta", value: -10 });
 
@@ -54,6 +71,21 @@ describe("describeRule", () => {
     expect(describeRule({ kind: "halfValueAbove", threshold: 5 })).toBe(
       "Number cards above 5 count as half value",
     );
+    expect(describeRule({ kind: "silenceElement" })).toBe("Your element's effects do not trigger");
+    expect(describeRule({ kind: "armor", value: 20 })).toBe("Every cast loses 20 damage");
+    expect(describeRule({ kind: "extraUnstable", cards: 3 })).toBe(
+      "3 extra Unstable cards in your draw pile",
+    );
+    expect(describeRule({ kind: "regeneration", heal: 30 })).toBe("Heals 30 HP after every cast");
+    expect(describeRule({ kind: "halfFirstCast" })).toBe("The first cast deals half damage");
+    expect(describeRule({ kind: "backfireCost", casts: 2 })).toBe("A backfire costs 2 casts");
+    expect(describeRule({ kind: "sealedSlot", slot: 0 })).toBe("The card in slot 1 does nothing");
+  });
+
+  it("has a text for every boss rule", () => {
+    for (const rule of BOSS_RULES) {
+      expect(describeRule(rule).length).toBeGreaterThan(0);
+    }
   });
 });
 

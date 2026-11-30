@@ -228,7 +228,7 @@ describe("a stage over several casts", () => {
 });
 
 describe("reshuffling the discard pile", () => {
-  // power 8 × 2 = 16, Staff +20, Fire +20, Pierce ×1.5 = 84
+  // power 8 × 2 = 16, Fire +20, Staff +20, Pierce ×1.5 = 84
   const spent = [num(5), unstable, num(3)];
 
   it("shuffles the discard pile into the draw pile when a cast empties it", () => {

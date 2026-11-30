@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardsInEffectOrder, createStartingLoadout, swapSlots } from "./loadout";
+import { cardsInEffectOrder, createStartingLoadout, slotsInEffectOrder, swapSlots } from "./loadout";
 import type { Loadout } from "./types";
 import { fire } from "../data/cards/elements";
 import { ITEMS, crackedStaff } from "../data/cards/items";
@@ -51,16 +51,35 @@ describe("createStartingLoadout", () => {
   });
 });
 
-describe("cardsInEffectOrder", () => {
-  it("keeps the fixed element between the first and second loadout slots", () => {
-    expect(cardsInEffectOrder([crackedStaff, pierce, null, null, null], fire)).toEqual([
-      crackedStaff,
+describe("cardsInEffectOrder and slotsInEffectOrder", () => {
+  const loadout: Loadout = [crackedStaff, pierce, null, null, null];
+
+  it("puts the element first, before every loadout slot", () => {
+    expect(cardsInEffectOrder(loadout, fire)).toEqual([
       fire,
+      crackedStaff,
       pierce,
       null,
       null,
       null,
     ]);
+  });
+
+  it("says which slot each card is in, with null for the element", () => {
+    expect(slotsInEffectOrder(loadout, fire).map((entry) => entry.slot)).toEqual([
+      null,
+      0,
+      1,
+      2,
+      3,
+      4,
+    ]);
+  });
+
+  it("does not move the element when the slots are swapped", () => {
+    const swapped = swapSlots(loadout, 0, 1);
+
+    expect(cardsInEffectOrder(swapped, fire).slice(0, 3)).toEqual([fire, pierce, crackedStaff]);
   });
 });
 

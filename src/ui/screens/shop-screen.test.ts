@@ -12,6 +12,8 @@ const ui: UiState = {
   activeTab: "enemy",
   shopTab: "buy",
   confirmReward: null,
+  pickElement: null,
+  startingLoadoutOpen: false,
 };
 
 function shopGame(stageIndex: number): Game {

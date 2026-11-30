@@ -56,5 +56,19 @@ export function describeRule(rule: StageRule): string {
       return `Channel multiplier is capped at ×${rule.max}`;
     case "halfValueAbove":
       return `Number cards above ${rule.threshold} count as half value`;
+    case "silenceElement":
+      return "Your element's effects do not trigger";
+    case "armor":
+      return `Every cast loses ${rule.value} damage`;
+    case "extraUnstable":
+      return `${rule.cards} extra Unstable cards in your draw pile`;
+    case "regeneration":
+      return `Heals ${rule.heal} HP after every cast`;
+    case "halfFirstCast":
+      return "The first cast deals half damage";
+    case "backfireCost":
+      return `A backfire costs ${rule.casts} casts`;
+    case "sealedSlot":
+      return `The card in slot ${rule.slot + 1} does nothing`;
   }
 }

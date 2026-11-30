@@ -1,5 +1,5 @@
 import { describeOffer } from "../../core/run";
-import { ROUND_STAGES } from "../../data/stages/rounds";
+import { BOSS_STAGE_INDEX, STAGES_PER_ROUND } from "../../data/stages/rounds";
 import { SELL_CARD_PRICE } from "../../data/tuning";
 import type { Game } from "../../state/game";
 import { typeBadge } from "../components/card-type";
@@ -23,14 +23,17 @@ const TABS: readonly { name: ShopTab, label: string, icon: IconName }[] = [
   { name: "loadout", label: "Loadout", icon: "loadout" },
 ];
 
-const ROUND_STAGE_LABELS = ["Enemy 1", "Enemy 2", "Boss"] as const;
+// "Enemy 1", "Enemy 2" and so on for the mobs of a round, then "Boss" for the last stage
+function stageLabel(index: number): string {
+  return index === BOSS_STAGE_INDEX ? "Boss" : `Enemy ${index + 1}`;
+}
 
 export function isShopTab(value: unknown): value is ShopTab {
   return TABS.some((tab) => tab.name === value);
 }
 
 function roundProgress(game: Game, startsNextRound: boolean): string {
-  const steps = ROUND_STAGES.map((_, index) => {
+  const steps = Array.from({ length: STAGES_PER_ROUND }, (_, index) => {
     const complete = startsNextRound || index <= game.stageIndex;
     const next = !startsNextRound && index === game.stageIndex + 1;
     const status = complete ? "complete" : next ? "next" : "upcoming";
@@ -38,7 +41,7 @@ function roundProgress(game: Game, startsNextRound: boolean): string {
     return `
       <li class="round-progress-step is-${status}"${next ? ` aria-current="step"` : ""}>
         <span class="round-progress-dot" aria-hidden="true"></span>
-        <span>${ROUND_STAGE_LABELS[index]}</span>
+        <span>${stageLabel(index)}</span>
         <span class="sr-only">${status === "next" ? "Next stage" : status}</span>
       </li>`;
   }).join("");
@@ -66,7 +69,7 @@ function buyTab(game: Game, startsNextRound: boolean): string {
 
   const intro = startsNextRound
     ? `Round ${game.roundNumber} cleared. Prepare for Round ${game.roundNumber + 1}.`
-    : `Round ${game.roundNumber} · Stage ${game.stageIndex + 1}/${ROUND_STAGES.length} cleared.`;
+    : `Round ${game.roundNumber} · Stage ${game.stageIndex + 1}/${STAGES_PER_ROUND} cleared.`;
 
   return `
     <section class="panel">
@@ -117,7 +120,7 @@ function tabContent(tab: ShopTab, game: Game, startsNextRound: boolean): string 
 // Buying a card sends the player to the Loadout tab to place it; the UI handles that.
 export function shopScreen(game: Game, ui: UiState): string {
   const waiting = game.pendingCard !== null;
-  const startsNextRound = game.stageIndex === ROUND_STAGES.length - 1;
+  const startsNextRound = game.stageIndex === BOSS_STAGE_INDEX;
   const active = ui.shopTab;
 
   const tabs = TABS.map((tab) => {

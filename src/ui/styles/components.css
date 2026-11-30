@@ -1,5 +1,5 @@
 /* Styles for the Phase 4 components: icons, the player panel and its menu, the tab section,
-   the enemy tab, the element cards of the pick screen and card badges of the loadout, the channel panel, the action
+   the enemy tab, the element row of the pick screen and card badges of the loadout, the channel panel, the action
    bar, the pick, reward and shop screens, and the cast animation. Everything here uses the
    tokens from tokens.css. */
 
@@ -43,46 +43,99 @@
   border-radius: var(--radius-pill);
 }
 
-/* the element's color, for its chip in the player panel and its card on the pick screen */
+/* the element's color, for its chip in the player panel and wherever an element is shown on the
+   pick screen and in the starting loadout popup */
 .element-chip[data-element="fire"],
-.element-row[data-element="fire"] {
+.element-pick[data-element="fire"],
+.element-detail[data-element="fire"],
+.pending-card[data-element="fire"] {
   --chip: var(--element-fire);
 }
 
 .element-chip[data-element="ice"],
-.element-row[data-element="ice"] {
+.element-pick[data-element="ice"],
+.element-detail[data-element="ice"],
+.pending-card[data-element="ice"] {
   --chip: var(--element-ice);
 }
 
 .element-chip[data-element="lightning"],
-.element-row[data-element="lightning"] {
+.element-pick[data-element="lightning"],
+.element-detail[data-element="lightning"],
+.pending-card[data-element="lightning"] {
   --chip: var(--element-lightning);
 }
 
 .element-chip[data-element="earth"],
-.element-row[data-element="earth"] {
+.element-pick[data-element="earth"],
+.element-detail[data-element="earth"],
+.pending-card[data-element="earth"] {
   --chip: var(--element-earth);
 }
 
-/* An element on the pick screen: it looks like a card button (see style.css) in the element's
-   color. */
-.element-row {
-  --chip: var(--text);
-  background: color-mix(in srgb, var(--chip) 12%, var(--bg));
-  border-color: var(--chip);
+/* The pick screen: the four elements in one row, each a big icon over its name in the element's
+   color. The selected one has a ring and a tint, and its description is shown under the row. */
+.element-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-top: var(--space-3);
 }
 
-.element-row .slot-name {
+.element-pick {
+  --chip: var(--text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 104px;
+  padding: var(--space-3) var(--space-1);
+  font-size: var(--font-sm);
+  color: var(--chip);
+  background: var(--bg);
+  border: 1px solid var(--chip);
+}
+
+.element-pick .icon {
+  width: 3rem;
+  height: 3rem;
+}
+
+.element-pick[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--chip) 18%, var(--bg));
+  outline: 2px solid var(--chip);
+}
+
+@media (hover: hover) {
+  .element-pick:not([aria-pressed="true"]):hover {
+    background: color-mix(in srgb, var(--chip) 10%, var(--bg));
+  }
+}
+
+.element-detail {
+  --chip: var(--text);
+  border-color: var(--chip);
+  background: color-mix(in srgb, var(--chip) 8%, var(--panel));
+}
+
+.element-detail-name {
+  font-size: var(--font-lg);
+  font-weight: bold;
+  color: var(--chip);
+}
+
+/* the element among the cards of the starting loadout popup */
+.pending-card[data-element] {
+  border-color: var(--chip);
+  background: color-mix(in srgb, var(--chip) 14%, var(--bg));
+}
+
+.pending-card[data-element] .slot-name {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
   color: var(--chip);
-}
-
-@media (hover: hover) {
-  .element-row:hover {
-    background: color-mix(in srgb, var(--chip) 22%, var(--bg));
-  }
 }
 
 /* a small label on a card: modifier or item */
@@ -476,6 +529,8 @@
 
 .modal {
   width: min(100%, 360px);
+  max-height: 100%;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);

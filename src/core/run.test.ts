@@ -14,6 +14,7 @@ import {
 import type { RewardOption } from "./run";
 import { num, unstable } from "./test-helpers";
 import type { Loadout } from "./types";
+import { SLOT_COUNT } from "./loadout";
 import { fire } from "../data/cards/elements";
 import { ITEMS, crackedStaff } from "../data/cards/items";
 import { MODIFIERS, pierce } from "../data/cards/modifiers";
@@ -24,6 +25,7 @@ import {
   REWARD_NUMBER_VALUES,
   SLOT_UNLOCK_PRICES,
   STAGE_CLEAR_GOLD,
+  STARTING_UNLOCKED_SLOTS,
   UNUSED_CAST_GOLD,
 } from "../data/tuning";
 
@@ -149,7 +151,14 @@ describe("createRewardOptions", () => {
 
 describe("createShopOffers", () => {
   it("offers a modifier, an item, removing an Unstable card and the next slot", () => {
-    const { offers } = createShopOffers(loadout, 3, deck, MODIFIERS, ITEMS, 123);
+    const { offers } = createShopOffers(
+      loadout,
+      STARTING_UNLOCKED_SLOTS,
+      deck,
+      MODIFIERS,
+      ITEMS,
+      123,
+    );
 
     expect(offers).toHaveLength(4);
     expect(offers[0]?.kind).toBe("card");
@@ -157,13 +166,23 @@ describe("createShopOffers", () => {
     expect(offers[1]?.kind).toBe("card");
     expect(offers[1]?.price).toBe(CARD_PRICE);
     expect(offers[2]).toEqual({ kind: "removeUnstable", price: REMOVE_UNSTABLE_PRICE });
-    expect(offers[3]).toEqual({ kind: "unlockSlot", slot: 3, price: SLOT_UNLOCK_PRICES[0] });
+    expect(offers[3]).toEqual({
+      kind: "unlockSlot",
+      slot: STARTING_UNLOCKED_SLOTS,
+      price: SLOT_UNLOCK_PRICES[0],
+    });
   });
 
-  it("prices the second slot unlock separately", () => {
-    const { offers } = createShopOffers(loadout, 4, deck, MODIFIERS, ITEMS, 123);
+  it("prices each later slot unlock separately", () => {
+    const second = createShopOffers(loadout, STARTING_UNLOCKED_SLOTS + 1, deck, MODIFIERS, ITEMS, 123);
+    const third = createShopOffers(loadout, STARTING_UNLOCKED_SLOTS + 2, deck, MODIFIERS, ITEMS, 123);
 
-    expect(offers.at(-1)).toEqual({ kind: "unlockSlot", slot: 4, price: SLOT_UNLOCK_PRICES[1] });
+    expect(second.offers.at(-1)).toEqual({ kind: "unlockSlot", slot: 3, price: SLOT_UNLOCK_PRICES[1] });
+    expect(third.offers.at(-1)).toEqual({ kind: "unlockSlot", slot: 4, price: SLOT_UNLOCK_PRICES[2] });
+  });
+
+  it("has one unlock price for every slot that starts locked", () => {
+    expect(SLOT_UNLOCK_PRICES).toHaveLength(SLOT_COUNT - STARTING_UNLOCKED_SLOTS);
   });
 
   it("offers no slot unlock once every slot is unlocked", () => {

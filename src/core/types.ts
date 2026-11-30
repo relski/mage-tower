@@ -37,7 +37,14 @@ export type StageStatus = "ready" | "casting" | "cleared" | "failed";
 export type StageRule =
   | { kind: "unstableLimitDelta", value: number }   // negative = backfire sooner
   | { kind: "multiplierCap", max: number }          // channel multiplier cannot go above this
-  | { kind: "halfValueAbove", threshold: number };  // number cards above this count as half value
+  | { kind: "halfValueAbove", threshold: number }   // number cards above this count as half value
+  | { kind: "silenceElement" }                      // the element's effects do not trigger
+  | { kind: "armor", value: number }                // every cast loses this much damage (never below 0)
+  | { kind: "extraUnstable", cards: number }        // this many Unstable cards are added to the stage's draw pile
+  | { kind: "regeneration", heal: number }          // the boss heals this much after every cast that does not end the stage
+  | { kind: "halfFirstCast" }                       // the first cast deals half damage
+  | { kind: "backfireCost", casts: number }         // a backfire uses up this many casts
+  | { kind: "sealedSlot", slot: number };           // the card in this loadout slot (0 = slot 1) does nothing
 
 export type IntegerRange = { minValue: number, maxValue: number };
 

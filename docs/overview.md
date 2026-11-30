@@ -1,6 +1,6 @@
 # Mage Tower: Prototype Project Document
 
-Working title. Browser game, TypeScript, mobile-first. Draft v0.9, November 28, 2026.
+Working title. Browser game, TypeScript, mobile-first. Draft v0.9, November 29, 2026.
 
 Version history:
 
@@ -22,10 +22,16 @@ Version history:
 - v0.7 adds the cast animation (see Prototype scope): releasing a cast plays its trace on the enemy view, then drains the enemy's HP.
 - v0.8 gives the pick, reward, shop and lost screens the same look and one-screen layout as the stage screen (see Prototype scope).
 - v0.9 is the styling pass: shared card styling, a Modifier or Item badge on loadout cards, hover and keyboard focus states, and the type scale and motion as design tokens. It also changes the loadout and the reward flow:
-  - The loadout tab no longer shows the element row. The element is shown only in the player panel (its description is on the pick screen), and it still scores between slots 1 and 2.
+  - The loadout tab no longer shows the element row. The element is shown only in the player panel (its description is on the pick screen).
   - Taking a modifier or item reward asks first, with a Yes or No popup. Deck changes are still taken with one tap.
   - A confirmed card reward goes into the first empty unlocked slot. It waits for the player to choose a slot only when every unlocked slot is full.
   - Adds sound effects, generated in the browser (no sound files yet): drawing, an Unstable draw, a backfire, each step of the cast animation (rising in pitch), the hit, clearing a stage, losing, and buying, selling and placing cards. A Sound on/off switch in the menu is remembered between visits.
+  - Mobs are randomized per round: every mob stage of a round picks a random enemy from one shared pool (never the one just fought), and the last stage is the boss. New enemies (twelve mobs in the pool now): Tower Bat, Bog Slime, Shield Knight, Crystal Gargoyle, Skeleton Guard, Cave Spider, Cinder Imp, Ghoul Crawler, Rusted Knight and Shadow Wisp. Their numbers are placeholders.
+  - The boss is randomized too. Each round's boss is picked from a pool of eight (Tower Warden, Hollow Archmage, Brass Sentinel, Hexweaver, Briar Troll, Slumbering Titan, Ice Golem, Sigil Keeper), and its rule is rolled separately from ten boss rules: the three old ones plus Silenced element, Armor, Extra Unstable cards, Regeneration, Half first cast, Costly backfire and Sealed slot. All bosses share the same placeholder numbers.
+  - The shop shows a round progress row (Enemy 1, Enemy 2, Boss) above the Next stage button. The Goblin Scout, Stone Golem and Tower Warden have real art; the other enemies use a generic face until theirs is added.
+  - The pick screen shows the four elements in one row with bigger icons. Tapping one shows its description under the row, and a Choose button starts the run. A popup then shows the starting loadout (the element, the random item and the random modifier), so the player sees cards like Glass Cannon before the first draw. The popup also shows the seed and has a Re-roll button beside Start, which starts a new seed with the same element (so a new loadout and first enemy).
+  - The free third slot is gone: the loadout starts with two unlocked slots (the random item and modifier), and slots 3, 4 and 5 are unlocked in the shop for 25, 40 and 55 gold. Both starting slots are full, so every card reward replaces a card until slot 3 is bought.
+  - The element no longer sits between slots 1 and 2. It triggers first, before all the loadout cards, which then trigger from slot 1 to slot 5. Cast 1 and cast 2 still score 84 and 52, and the order test (Pierce in slot 1, Cracked Staff in slot 2) now scores 74.
 
 ## 1. Pitch
 
@@ -49,38 +55,48 @@ Success criteria:
 
 ### Terms
 
-- **Loadout cards:** modifier and item cards. They sit in five slots (three unlocked at the start) and amplify every cast. The chosen element is separate and fixed for the run.
+- **Loadout cards:** modifier and item cards. They sit in five slots (two unlocked at the start) and amplify every cast. The chosen element is separate and fixed for the run.
 - **Channel deck:** number cards and Unstable cards. You draw from it each cast. It sets the raw power and the risk.
 - **Cast:** one channel (draw cards, then release) followed by loadout scoring.
 - **Power:** the sum of the number cards drawn in a cast.
 - **Damage:** the running total that starts as power × multiplier, is built on by loadout cards, and is subtracted from enemy HP.
 - **Stage:** one enemy with HP. Cleared by dealing enough total damage within the cast limit.
-- **Round:** three stages. A run is a series of rounds.
+- **Round:** two mob stages and then a boss stage. A run is a series of rounds.
 - **Gold, reward, shop:** what a cleared stage gives and where it is spent (see Rewards and shop).
 
 ### Run start
 
 1. Pick one base element; it stays outside the loadout and cannot be removed or reordered.
-2. Receive one random modifier and one random item.
+2. Receive one random modifier and one random item. A popup then shows the element and the two cards, so the player knows what the run starts with (for example, Glass Cannon makes the channel backfire sooner). If the player does not like the start, Re-roll in the popup starts a new seed with the same element.
 3. Receive the starting channel deck (20 cards, see below).
 
 ### Loadout
 
-Five slots. Slots 1 to 3 start unlocked: slot 1 holds the random item, slot 2 the random modifier, and slot 3 is empty. Slots 4 and 5 start **locked** and are unlocked in the shop. The chosen element is not a slot card; its effect always runs between slots 1 and 2. Potions are a later addition.
+Five slots. Slots 1 and 2 start unlocked: slot 1 holds the random item and slot 2 the random modifier. Slots 3, 4 and 5 start **locked** and are unlocked in the shop, one at a time. The chosen element is not a slot card; its effect always runs first, before slot 1. Potions are a later addition.
 
-Loadout cards trigger **left to right**, so slot order is a core decision. Two slots can be swapped by clicking them, but only while the channel is empty, so the rules cannot change in the middle of a cast. The element stays in its fixed position when slots are swapped.
+Loadout cards trigger **left to right**, so slot order is a core decision. Two slots can be swapped by clicking them, but only while the channel is empty, so the rules cannot change in the middle of a cast. The element always triggers first, so swapping slots never moves it.
 
 ### Rounds and stages
 
-A round has three stages, four casts each. The same wave repeats after the boss is defeated, with each stage's HP increased by a seeded random amount:
+A round has two mob stages and then the boss. Each mob stage picks a random mob from one shared pool (with the run's seed), never the mob that was just fought, so every round is different and any mob can come first or second. The boss stage always has a boss, picked at random from the boss pool, with its own random rule. After the boss, the next round begins, and every enemy's HP is increased by a seeded random amount for each round passed:
 
-| Stage | Enemy | Starting HP | HP added per later round | Rule |
+| Enemy | Starting HP | HP added per later round | Casts | Rule |
 | --- | --- | --- | --- | --- |
-| 1 | Goblin Scout (easy mob) | 230–270 | 20–30 | none |
-| 2 | Stone Golem (medium enemy) | 280–320 | 30–40 | none |
-| 3 | Tower Warden (round boss) | 450–550 | 50–75 | one seeded random boss rule |
+| Goblin Scout | 230–270 | 20–30 | 4 | none |
+| Tower Bat (short fight) | 170–200 | 15–25 | 3 | none |
+| Bog Slime (long fight) | 340–380 | 30–40 | 6 | none |
+| Stone Golem | 280–320 | 30–40 | 4 | none |
+| Shield Knight | 280–320 | 30–40 | 4 | multiplier cap ×2.5 |
+| Crystal Gargoyle | 280–320 | 30–40 | 4 | half value above 7 |
+| Skeleton Guard | 250–290 | 25–35 | 4 | none |
+| Cave Spider (weak fight) | 200–240 | 20–30 | 4 | none |
+| Cinder Imp (short fight) | 190–220 | 15–25 | 3 | none |
+| Ghoul Crawler (long fight) | 290–330 | 30–40 | 5 | none |
+| Rusted Knight (tank) | 320–360 | 35–45 | 4 | none |
+| Shadow Wisp | 260–300 | 30–40 | 4 | half value above 6 |
+| Any boss (8 of them, see Boss rules) | 450–550 | 50–75 | 4 | one seeded random boss rule |
 
-HP is rolled when each stage starts. Each later round adds a new seeded random increase from that stage's growth range. Dealing damage equal to the enemy's HP before running out of casts clears the stage; running out of casts ends the run. Clearing the boss opens a shop; leaving it starts the next round at stage 1. HP ranges and growth values are placeholders to tune with playtests.
+HP is rolled when each stage starts. Each later round adds a new seeded random increase from that enemy's growth range. Dealing damage equal to the enemy's HP before running out of casts clears the stage; running out of casts ends the run. Clearing the boss opens a shop; leaving it starts the next round at stage 1. HP ranges and growth values are placeholders to tune with playtests.
 
 ### Channel deck and casting
 
@@ -127,7 +143,7 @@ Three rules shape the channel during a stage. They start at their defaults and a
 ### Scoring a cast
 
 1. **Starting total** = channel power × channel multiplier, rounded down.
-2. **Loadout cards and the fixed element** trigger on the running total in this order: loadout slot 1, element, then loadout slots 2 through 5. An effect has a trigger and an action:
+2. **The fixed element and the loadout cards** trigger on the running total in this order: the element first, then loadout slots 1 through 5. An effect has a trigger and an action:
    - Triggers: always, first cast, every Nth cast, chance (rolls the seeded RNG), and when the channel has an Unstable card.
    - Actions: add damage, multiply the total, add a stack, add damage per stack, and add Unstable tolerance (a channel rule, applied while channeling rather than while scoring).
 3. A multiply step applies to the running total at that moment, which is why card order matters.
@@ -184,11 +200,18 @@ All numbers are placeholders and live in data files.
 
 ### Boss rules
 
-When the boss stage starts, the seeded RNG chooses one rule from the boss rule pool. The choice is fixed for that stage and repeats when replaying the same seed. The current pool is:
+When the boss stage starts, the seeded RNG picks a boss from the boss pool and, separately, one rule from the boss rule pool, so any boss can come with any rule. The rule is fixed for that stage and repeats when replaying the same seed, and it shows in the Enemy tab. For now the eight bosses (Tower Warden, Hollow Archmage, Brass Sentinel, Hexweaver, Briar Troll, Slumbering Titan, Ice Golem and Sigil Keeper) share the same numbers: 450–550 HP and 4 casts. The rule pool has ten rules:
 
-- **Unstable limit change:** the Tower Warden makes the channel backfire one Unstable card sooner.
 - **Multiplier cap:** the channel multiplier cannot go above ×2.
+- **Unstable limit change:** the channel backfires one Unstable card sooner.
 - **Half value above:** number cards above 5 count as half value, rounded down.
+- **Silenced element:** your element's effects do not trigger (Earth's Unstable tolerance still works).
+- **Armor:** every cast loses 20 damage, never below 0.
+- **Extra Unstable cards:** 3 Unstable cards are added to the stage's draw pile. The run's deck is not changed.
+- **Regeneration:** the boss heals 30 HP after every cast that does not end the stage.
+- **Half first cast:** the first cast deals half damage.
+- **Costly backfire:** a backfire uses up 2 casts instead of 1.
+- **Sealed slot:** the card in slot 1 does nothing, so put a weak card there before the fight.
 
 ### Rewards and shop
 
@@ -199,7 +222,7 @@ When the boss stage starts, the seeded RNG chooses one rule from the boss rule p
 - a random modifier and a random item (preferring cards not already in the loadout), or
 - one change to the channel deck: add a number card (6 to 9), remove the lowest number card, or remove an Unstable card.
 
-Taking a modifier or item reward asks first, with a Yes or No popup. A confirmed card goes into the first empty unlocked slot. Only when every unlocked slot is full is it held until the player clicks a slot, and it replaces whatever is in that slot; the player can cancel and pick something else.
+Taking a modifier or item reward asks first, with a Yes or No popup. A confirmed card goes into the first empty unlocked slot. Only when every unlocked slot is full is it held until the player clicks a slot, and it replaces whatever is in that slot; the player can cancel and pick something else. The two starting slots are both full, so until the player unlocks slot 3, every card reward has to replace a card.
 
 **Shop.** After a normal-stage reward pick, and again after defeating the boss before the next round, the shop offers:
 
@@ -208,7 +231,7 @@ Taking a modifier or item reward asks first, with a Yes or No popup. A confirmed
 | A random modifier | 20 |
 | A random item | 20 |
 | Remove an Unstable card from the channel deck (only if the deck has one) | 15 |
-| Unlock slot 4, then slot 5 | 25, then 40 |
+| Unlock slot 3, then slot 4, then slot 5 | 25, then 40, then 55 |
 
 Any modifier or item in an unlocked loadout slot can be sold in the shop for 5 gold; the element is never sellable. A bought card is paid for when it is placed in a slot. Leaving the shop starts the next stage, or starts stage 1 of the next round after the boss. The boss does not give a reward pick.
 
@@ -216,11 +239,11 @@ Any modifier or item in an unlocked loadout slot can be sold in the shop for 5 g
 
 ### Reference casts (test cases)
 
-Starting effect order: Cracked Staff (+20 damage on the first cast of a stage), fixed Fire (+20 damage, +3 per burn stack, then gain a burn stack), Pierce (×1.5).
+Effect order: fixed Fire (+20 damage, +3 per burn stack, then gain a burn stack), then Cracked Staff (+20 damage on the first cast of a stage) in slot 1, then Pierce (×1.5) in slot 2.
 
-- **Cast 1:** draw 5, Unstable, 3, then release. Power is 8, three cards gives ×2, so 16. Staff +20 = 36, Fire +20 = 56, Pierce ×1.5 = **84**.
-- **Cast 2** (1 burn stack): draw 4, 4, then release. Power is 8, two cards gives ×1.5, so 12. Staff is inactive. Fire +20 +3 = 35. Pierce ×1.5 rounds down to **52**.
-- **Order test:** put Pierce in slot 1 and Cracked Staff in slot 2. The fixed Fire remains between them: 16 ×1.5 = 24, +20 = 44, +20 = **64**.
+- **Cast 1:** draw 5, Unstable, 3, then release. Power is 8, three cards gives ×2, so 16. Fire +20 = 36, Staff +20 = 56, Pierce ×1.5 = **84**.
+- **Cast 2** (1 burn stack): draw 4, 4, then release. Power is 8, two cards gives ×1.5, so 12. Fire +20 +3 = 35. Staff is inactive. Pierce ×1.5 rounds down to **52**.
+- **Order test:** put Pierce in slot 1 and Cracked Staff in slot 2. The fixed Fire still triggers first: 16 + 20 = 36, Pierce ×1.5 = 54, Staff +20 = **74**.
 - **Backfire test:** draw Unstable, then Unstable. The cast scores **0**.
 
 These replace the v0.1 reference round, and they depend on Fire, Pierce and Cracked Staff keeping their current numbers.
@@ -230,9 +253,9 @@ These replace the v0.1 reference round, and they depend on Fire, Pierce and Crac
 **In scope**
 
 - 4 base elements, 16 modifiers, 10 items
-- Starting loadout: choose 1 fixed element outside the loadout; receive 1 random modifier and 1 random item in slots 1 and 2, with slot 3 empty
+- Starting loadout: choose 1 fixed element outside the loadout; receive 1 random modifier and 1 random item in slots 1 and 2, with slots 3 to 5 locked, and a popup that shows the loadout after the pick
 - Starting channel deck of 20 cards (14 numbers, 6 Unstable)
-- Repeating rounds of 3 stages (easy mob, medium enemy, boss with one special rule); stage HP grows each round
+- Repeating rounds of 2 random mobs and then a random boss with one random special rule; enemy HP grows each round
 - Channel casting: draw, release, backfire, multiplier steps
 - Gold, reward picks after normal stages, a shop after each reward and boss, and slot unlocks
 - Sell any modifier or item in an unlocked loadout slot for 5 gold in the shop
@@ -256,7 +279,7 @@ The stage screen is built for a portrait phone and must fit on one screen withou
 - **Player panel (one row):** the chosen element (icon and name) and gold (coin icon and number), with a menu button at the end (the run's seed, Sound on/off and Abandon run).
 - **Tab section:** three tabs with icons over one content area that takes the remaining height:
   - *Combat log:* the newest 30 lines of the log, newest at the bottom.
-  - *Enemy view:* the enemy image, its name, the round and stage, the HP meter with numbers, and the boss rule when there is one.
+  - *Enemy view:* the enemy image, its name, the round and stage, the HP meter with numbers, and the stage's rule when it has one.
   - *Loadout:* the unlocked slots in effect order, then the locked slots as one row. The element is not listed here, it is in the player panel. Tapping two slots swaps them. Every loadout card shows a small Modifier or Item badge (also on the reward and shop options).
 - **Channel panel:** the draw pile and discard pile counts (with the Unstable cards left in the pile) at the top, the casts left, the five card slots with the drawn cards, and the power and Unstable count.
 - **Draw and Release buttons** at the bottom.
@@ -271,9 +294,9 @@ When a cast is released, the Enemy tab plays it. The enemy picture shows the run
 
 The pick, reward, shop and lost screens use the same one-screen layout, with no page scrolling, and the same cards and colors:
 
-- **Pick:** the four elements as colored cards, one under the other, each with its description.
+- **Pick:** the four elements in one row, each a big icon over its name in the element's color. Tapping one selects it and shows its description under the row, and a Choose button pinned at the bottom starts the run. A popup then shows the starting loadout (the element, then the item and the modifier in the order they trigger), the run's seed, and two buttons: Start, and Re-roll, which starts a new seed with the same element.
 - **Reward:** the player panel (so gold is in view), the reward options, and the loadout. Skip for gold is pinned at the bottom. Choosing a modifier or item opens a Yes or No popup showing the card, and Yes puts it in the first empty unlocked slot. Only when every unlocked slot is full is the card held, with only the loadout left and the held card shown above the slots, so the player picks the slot to replace.
-- **Shop:** the player panel and three tabs (Buy, Sell, Loadout), with Next stage (or Begin Round) pinned at the bottom. Buying a card opens the Loadout tab to place it, and the shop goes back to Buy afterwards.
+- **Shop:** the player panel and three tabs (Buy, Sell, Loadout), with Next stage (or Begin Round) pinned at the bottom. A round progress row (Enemy 1, Enemy 2, Boss, each marked done, next or upcoming) sits above that button. Buying a card opens the Loadout tab to place it, and the shop goes back to Buy afterwards.
 - **Lost:** the stage screen with a panel saying where the run ended, and New game in place of Draw and Release.
 
 ## 5. Technical approach
@@ -293,7 +316,7 @@ The pick, reward, shop and lost screens use the same one-screen layout, with no 
 - **Effect:** a trigger and an action (see Scoring a cast).
 - **Loadout:** an ordered list of 5 slots, each empty or holding a modifier or item. Only the first `unlockedSlots` slots can be used.
 - **ChannelCard:** either a number card (with a value) or an Unstable card.
-- **StageConfig:** name, starting HP range, per-round HP growth range, casts and an optional stage rule. **StageRule:** unstable limit change, multiplier cap, or half value above.
+- **StageConfig:** name, starting HP range, per-round HP growth range, casts and an optional stage rule. **StageRule:** one of the ten boss rules (see Boss rules).
 - **ChannelRules:** the effective Unstable limit, multiplier cap and half-value threshold for a stage (defaults, plus the element and loadout, plus the stage rule).
 - **Stage state:** name, rule, target HP, casts remaining, cast number, total damage, draw pile, discard pile, current channel, burn stacks, status, and the RNG seed.
 - **RewardOption and ShopOffer:** see Rewards and shop.
@@ -315,6 +338,9 @@ The pick, reward, shop and lost screens use the same one-screen layout, with no 
 - **Loadout order may feel minor** next to the channel decision. Playtests should check that rearranging still matters.
 - **Balance:** multiplicative stacking can run away quickly, so stage HP must be tuned alongside card power. A simulation of every element, modifier and item combination (best fixed stopping strategy) gave average clear rates of about 78%, 60% and 46% for the three stages.
 - **Earth against the boss:** Earth is the strongest element on normal stages but is weakest against the ×2 multiplier cap, because its power comes from drawing deep. Random boss rules may change this matchup and should be playtested.
+- **Element first:** the element now triggers before the loadout cards. Fire's, Lightning's and Earth's flat damage is multiplied by the loadout's multipliers (stronger than before), while Ice's ×3 on every third cast multiplies only the channel and Ice's own +15, since the loadout's flat bonuses come after it (weaker than before). The balance simulation was run with the old order.
+- **Boss rule strength:** the ten rules are not equally hard, and every boss has the same HP. Silenced element may hit Fire and Lightning far harder than Earth, and Regeneration punishes slow builds. None of them has been through the balance simulation.
+- **No free third slot:** with only two slots, every early reward and purchase replaces a card until slot 3 is bought for 25 gold, which competes with a 20-gold card. This could slow the early game too much, and needs playtesting.
 - **Run economy:** gold is about 25 per stage and a card costs 20, which allows roughly one purchase per shop. A simple bot that always releases after 3 cards wins only a few percent of runs, so difficulty and growth need a human playtest.
 - **Text prototype limits:** a text UI can hide feel problems that animation would fix, and the reverse.
 
@@ -330,10 +356,13 @@ The pick, reward, shop and lost screens use the same one-screen layout, with no 
 - **Seeded randomness:** all randomness goes through a seeded generator, and its state lives in the stage state, so runs and tests are repeatable.
 - **Auto-release:** the channel releases by itself at 5 cards or on a backfire. This rule lives in the core, not in the UI.
 - **Reward flow:** normal stages give a reward pick and shop; the boss gives no reward but opens a shop before the next round.
-- **Locked slots:** slots 4 and 5 start locked and are unlocked with gold.
+- **Locked slots:** slots 3, 4 and 5 start locked and are unlocked with gold (25, 40, then 55). The free third slot was removed, so the starting loadout is only the random item and modifier.
+- **Re-roll at the start:** the starting loadout popup has a Re-roll button that starts a new run with a fresh seed and the same element, so the item, modifier and first enemy are rolled again. The seed shown in the popup changes, so the run it ends up with can still be repeated. It only works before the first draw, and it is unlimited and free for now; a limit or a cost can come later if players use it to fish for the best start.
 - **Reordering:** modifier and item slots can be swapped on the stage, reward and shop screens, but only while the channel is empty. The chosen element remains fixed outside the loadout.
-- **Boss rule:** the Tower Warden receives one seeded rule when each round's stage starts: a ×2 multiplier cap, an earlier Unstable backfire, or half value for number cards above 5. The pool and balance should be revisited after playtesting.
+- **Element trigger order:** the fixed element triggers first, before the loadout cards, so it never sits between two slots. Its flat damage is added before the loadout's multipliers, so the multipliers amplify it, and the reference casts (84 and 52) did not change. Triggering it last was the alternative: the loadout's multipliers would not touch the element's damage, and Ice's ×3 on every third cast would multiply the whole total.
+- **Random boss and rule:** the boss of each round is picked at random from the boss pool, and its rule from the rule pool, both with the seeded RNG when the boss stage starts. The rule is not tied to a boss, so every boss can come with any of the ten rules, and the bosses share the same numbers for now. The pools and the balance need playtesting.
 - **Round progression:** defeating the boss opens a shop; leaving it starts another round. Each stage rolls its base HP and per-round growth from configured ranges, using the seeded RNG.
+- **Random enemies:** every mob stage of a round picks a random mob from one shared pool, using the seeded RNG each time the stage starts (the HP is rolled after it), and never the mob just fought. The last stage is the boss. The same seed repeats the same run. Mobs differ in HP, casts and, for three of them, a mild fixed rule (the multiplier cap or half value above a threshold), so a short fight favors burst builds and a long one favors slow builds. The mix means a round can be easy or hard by luck. The boss is picked from the boss pool the same way, and it can be the same boss as in the last round. All numbers are placeholders and the new mobs and bosses have not been through the balance simulation.
 - **Draw pile reshuffle:** when a cast leaves the draw pile empty and the stage goes on, the discard pile is shuffled into it (seeded). Chosen over failing the stage or blocking the player, since small decks are a normal result of removing cards.
 - **Boss gold:** the boss pays the same gold as other stages, so gold earned in the boss fight can be spent in the shop that follows.
 - **Saving:** the whole game state is saved to localStorage after every action while a run is in progress, and the run is deleted when it is lost or abandoned. Cards are saved by id, and the saved seed and piles keep draws identical after a reload, so reloading cannot be used to reroll a draw. Only the current run is saved; meta-progression stays out of scope.

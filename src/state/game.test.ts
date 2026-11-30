@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { stageClearGold } from "../core/run";
 import { makeState, num, unstable } from "../core/test-helpers";
-import type { Loadout } from "../core/types";
+import type { Loadout, StageConfig } from "../core/types";
 import { earth, fire } from "../data/cards/elements";
 import { crackedStaff } from "../data/cards/items";
 import { hex, pierce } from "../data/cards/modifiers";
 import { BOSS_RULES } from "../data/stages/bosses";
-import { ROUND_STAGES } from "../data/stages/rounds";
+import {
+  BOSS_POOL,
+  BOSS_STAGE_INDEX,
+  MOB_POOL,
+  MOBS_PER_ROUND,
+} from "../data/stages/rounds";
 import { SELL_CARD_PRICE, SKIP_REWARD_GOLD, STARTING_UNLOCKED_SLOTS } from "../data/tuning";
 import {
   applyBuy,
@@ -16,6 +21,7 @@ import {
   applyNextStage,
   applyPick,
   applyRelease,
+  applyReroll,
   applySellCard,
   applySelectSlot,
   applySkipReward,
@@ -59,10 +65,37 @@ function shopGame(overrides: Partial<Game> = {}): Game {
     shopOffers: [
       { kind: "card", card: hex, price: 20 },
       { kind: "removeUnstable", price: 15 },
-      { kind: "unlockSlot", slot: 3, price: 25 },
+      { kind: "unlockSlot", slot: STARTING_UNLOCKED_SLOTS, price: 25 },
     ],
     ...overrides,
   };
+}
+
+// the configured enemy that a stage came from, found by its name
+function configFor(name: string | undefined): StageConfig {
+  const config = [...MOB_POOL, ...BOSS_POOL].find((enemy) => enemy.name === name);
+
+  if (config === undefined) {
+    throw new Error(`${name} is not a configured enemy`);
+  }
+
+  return config;
+}
+
+// a game whose stage started with the named enemy, found by trying seeds (the pick is seeded)
+function stageWithEnemy(stageIndex: number, name: string): Game {
+  for (let seed = 1; seed <= 500; seed++) {
+    const game =
+      stageIndex === 0
+        ? applyPick(createGame(seed), "fire")
+        : applyNextStage(shopGame({ stageIndex: stageIndex - 1, seed }));
+
+    if (game.stage?.name === name) {
+      return game;
+    }
+  }
+
+  throw new Error(`No seed up to 500 starts ${name}`);
 }
 
 describe("createGame and applyPick", () => {
@@ -89,9 +122,10 @@ describe("createGame and applyPick", () => {
     expect(game.loadout[0]?.type).toBe("item");
     expect(game.loadout[1]?.type).toBe("modifier");
     expect(game.loadout.slice(2)).toEqual([null, null, null]);
-    expect(game.stage?.name).toBe(ROUND_STAGES[0]?.name);
-    expect(game.stage?.targetHp).toBeGreaterThanOrEqual(ROUND_STAGES[0]!.hp.minValue);
-    expect(game.stage?.targetHp).toBeLessThanOrEqual(ROUND_STAGES[0]!.hp.maxValue);
+    const enemy = configFor(game.stage?.name);
+
+    expect(game.stage?.targetHp).toBeGreaterThanOrEqual(enemy.hp.minValue);
+    expect(game.stage?.targetHp).toBeLessThanOrEqual(enemy.hp.maxValue);
     expect(game.stage?.drawPile).toHaveLength(20);
     expect(game.log.some((line) => line.includes("You chose Ice"))).toBe(true);
   });
@@ -137,7 +171,7 @@ describe("applyDraw and applyRelease", () => {
       game = applyDraw(game);
     }
 
-    // power 15 × 3 = 45, Staff +20, Fire +20, Pierce ×1.5 = 127
+    // power 15 × 3 = 45, Fire +20, Staff +20, Pierce ×1.5 = 127
     expect(game.stage?.channel).toEqual([]);
     expect(game.stage?.castsRemaining).toBe(3);
     expect(game.stage?.totalDamage).toBe(127);
@@ -207,7 +241,7 @@ describe("clearing and failing stages", () => {
   });
 
   it("opens a shop after the boss and starts a stronger next round afterward", () => {
-    const last = ROUND_STAGES.length - 1;
+    const last = BOSS_STAGE_INDEX;
     const shop = drawThree(
       stageGame(makeState({ targetHp: 84, drawPile: [num(5), unstable, num(3)] }), reference, last),
     );
@@ -225,12 +259,14 @@ describe("clearing and failing stages", () => {
     expect(nextRound.phase).toBe("stage");
     expect(nextRound.roundNumber).toBe(2);
     expect(nextRound.stageIndex).toBe(0);
-    expect(nextRound.stage?.name).toBe(ROUND_STAGES[0]?.name);
+
+    const enemy = configFor(nextRound.stage?.name);
+
     expect(nextRound.stage?.targetHp).toBeGreaterThanOrEqual(
-      ROUND_STAGES[0]!.hp.minValue + ROUND_STAGES[0]!.hpGrowthPerRound.minValue,
+      enemy.hp.minValue + enemy.hpGrowthPerRound.minValue,
     );
     expect(nextRound.stage?.targetHp).toBeLessThanOrEqual(
-      ROUND_STAGES[0]!.hp.maxValue + ROUND_STAGES[0]!.hpGrowthPerRound.maxValue,
+      enemy.hp.maxValue + enemy.hpGrowthPerRound.maxValue,
     );
     expect(nextRound.log.some((line) => line.includes("Round 2 · Stage 1/3"))).toBe(true);
   });
@@ -247,7 +283,7 @@ describe("clearing and failing stages", () => {
 
 describe("the reward screen", () => {
   it("choosing a card fills the first empty unlocked slot and opens the shop", () => {
-    const placed = applyChooseReward(rewardGame(), 0);
+    const placed = applyChooseReward(rewardGame({ unlockedSlots: 3 }), 0);
 
     expect(placed.loadout[2]).toBe(hex);
     expect(placed.pendingCard).toBe(null);
@@ -318,6 +354,7 @@ describe("the reward screen", () => {
       0,
     );
 
+    expect(applySelectSlot(holding, 2)).toBe(holding);
     expect(applySelectSlot(holding, 3)).toBe(holding);
     expect(applySelectSlot(holding, 4)).toBe(holding);
   });
@@ -330,9 +367,9 @@ describe("the shop", () => {
     expect(holding.pendingCard).toEqual({ card: hex, cost: 20, source: "shop", offerIndex: 0 });
     expect(holding.gold).toBe(100);
 
-    const placed = applySelectSlot(holding, 2);
+    const placed = applySelectSlot(holding, 1);
 
-    expect(placed.loadout[2]).toBe(hex);
+    expect(placed.loadout[1]).toBe(hex);
     expect(placed.gold).toBe(80);
     expect(placed.shopOffers).toHaveLength(2);
     expect(placed.phase).toBe("shop");
@@ -385,21 +422,22 @@ describe("the shop", () => {
   it("buying a slot unlock opens the next slot for cards", () => {
     const game = applyBuy(shopGame(), 2);
 
-    expect(game.unlockedSlots).toBe(4);
+    expect(game.unlockedSlots).toBe(STARTING_UNLOCKED_SLOTS + 1);
     expect(game.gold).toBe(75);
     expect(game.shopOffers).toHaveLength(2);
-    expect(applySelectSlot(game, 3).selectedSlot).toBe(3);
+    expect(applySelectSlot(game, STARTING_UNLOCKED_SLOTS).selectedSlot).toBe(STARTING_UNLOCKED_SLOTS);
   });
 
   it("leaving the shop starts the next stage with the run's deck", () => {
     const game = applyNextStage(shopGame({ deck: [...createGame(1).deck, num(9)] }));
 
+    const enemy = configFor(game.stage?.name);
+
     expect(game.phase).toBe("stage");
     expect(game.stageIndex).toBe(1);
-    expect(game.stage?.name).toBe(ROUND_STAGES[1]?.name);
-    expect(game.stage?.targetHp).toBeGreaterThanOrEqual(ROUND_STAGES[1]!.hp.minValue);
-    expect(game.stage?.targetHp).toBeLessThanOrEqual(ROUND_STAGES[1]!.hp.maxValue);
-    expect(game.stage?.rule).toBeNull();
+    expect(game.stage?.targetHp).toBeGreaterThanOrEqual(enemy.hp.minValue);
+    expect(game.stage?.targetHp).toBeLessThanOrEqual(enemy.hp.maxValue);
+    expect(game.stage?.rule).toEqual(enemy.rule);
     expect(game.stage?.status).toBe("ready");
     expect(game.stage?.drawPile).toHaveLength(21);
     expect(game.stage?.stacks).toEqual({});
@@ -418,9 +456,8 @@ describe("the shop", () => {
 
   it("adds a seeded HP increase to the boss in later rounds", () => {
     const game = applyNextStage(shopGame({ stageIndex: 1, roundNumber: 2, seed: 42 }));
-    const boss = ROUND_STAGES.at(-1)!;
+    const boss = configFor(game.stage?.name);
 
-    expect(game.stage?.name).toBe(boss.name);
     expect(game.stage?.targetHp).toBeGreaterThanOrEqual(
       boss.hp.minValue + boss.hpGrowthPerRound.minValue,
     );
@@ -438,6 +475,180 @@ describe("the shop", () => {
   });
 });
 
+describe("applyReroll", () => {
+  it("starts the run again with a new seed and the same element", () => {
+    const game = applyPick(createGame(123), "ice");
+    const rerolled = applyReroll(game, 456);
+
+    expect(rerolled.startSeed).toBe(456);
+    expect(rerolled.element?.id).toBe("ice");
+    expect(rerolled.phase).toBe("stage");
+    // exactly what picking the same element on a game with that seed gives
+    expect(rerolled).toEqual(applyPick(createGame(456), "ice"));
+  });
+
+  it("can give a different loadout or first enemy", () => {
+    const game = applyPick(createGame(1), "fire");
+    let changed = false;
+
+    for (let seed = 2; seed <= 40; seed++) {
+      const next = applyReroll(game, seed);
+
+      if (
+        next.stage?.name !== game.stage?.name ||
+        next.loadout[0]?.id !== game.loadout[0]?.id ||
+        next.loadout[1]?.id !== game.loadout[1]?.id
+      ) {
+        changed = true;
+      }
+    }
+
+    expect(changed).toBe(true);
+  });
+
+  it("does nothing once a card has been drawn", () => {
+    const drawn = applyDraw(applyPick(createGame(123), "fire"));
+
+    expect(applyReroll(drawn, 456)).toBe(drawn);
+  });
+
+  it("does nothing once a cast has been released", () => {
+    let game = applyPick(createGame(123), "fire");
+
+    game = applyRelease(applyDraw(game));
+
+    expect(applyReroll(game, 456)).toBe(game);
+  });
+
+  it("does nothing before an element is picked, or later in the run", () => {
+    const pickScreen = createGame(1);
+    const shop = shopGame();
+
+    expect(applyReroll(pickScreen, 2)).toBe(pickScreen);
+    expect(applyReroll(shop, 2)).toBe(shop);
+    expect(applyReroll(rewardGame(), 2).phase).toBe("reward");
+  });
+});
+
+describe("the enemy pools", () => {
+  it("has no two enemies with the same name, and more mobs than a round needs", () => {
+    const names = [...MOB_POOL, ...BOSS_POOL].map((enemy) => enemy.name);
+
+    expect(new Set(names).size).toBe(names.length);
+    expect(MOB_POOL.length).toBeGreaterThan(MOBS_PER_ROUND);
+    expect(BOSS_POOL.length).toBeGreaterThan(0);
+  });
+
+  it.each(MOB_POOL)("$name can be any mob of a round, with its own HP, casts and rule", (enemy) => {
+    for (let slot = 0; slot < MOBS_PER_ROUND; slot++) {
+      const game = stageWithEnemy(slot, enemy.name);
+
+      expect(game.stage?.targetHp).toBeGreaterThanOrEqual(enemy.hp.minValue);
+      expect(game.stage?.targetHp).toBeLessThanOrEqual(enemy.hp.maxValue);
+      expect(game.stage?.castsRemaining).toBe(enemy.casts);
+      expect(game.stage?.rule).toEqual(enemy.rule);
+    }
+  });
+
+  it.each(BOSS_POOL)("$name can be the boss, with a boss rule", (boss) => {
+    const game = stageWithEnemy(BOSS_STAGE_INDEX, boss.name);
+
+    expect(game.stage?.targetHp).toBeGreaterThanOrEqual(boss.hp.minValue);
+    expect(game.stage?.targetHp).toBeLessThanOrEqual(boss.hp.maxValue);
+    expect(game.stage?.castsRemaining).toBe(boss.casts);
+    expect(BOSS_RULES).toContainEqual(game.stage?.rule);
+  });
+
+  it("fills the mob stages with mobs and the last stage with a boss", () => {
+    const mobNames = MOB_POOL.map((enemy) => enemy.name);
+    const bossNames = BOSS_POOL.map((enemy) => enemy.name);
+
+    for (let seed = 1; seed <= 40; seed++) {
+      const first = applyPick(createGame(seed), "fire");
+      const second = applyNextStage(shopGame({ stageIndex: 0, seed }));
+      const boss = applyNextStage(shopGame({ stageIndex: BOSS_STAGE_INDEX - 1, seed }));
+
+      expect(mobNames).toContain(first.stage?.name);
+      expect(mobNames).toContain(second.stage?.name);
+      expect(bossNames).toContain(boss.stage?.name);
+    }
+  });
+
+  it("never gives the mob that was just fought as the next mob", () => {
+    for (let seed = 1; seed <= 100; seed++) {
+      const name = applyPick(createGame(seed), "fire").stage?.name ?? "";
+      const second = applyNextStage({
+        ...shopGame({ stageIndex: 0, seed }),
+        stage: makeState({ status: "cleared", name }),
+      });
+
+      expect(second.stage?.name).not.toBe(name);
+    }
+  });
+
+  it("rolls every boss rule for some seed, whichever the boss", () => {
+    const seen = new Set<string>();
+
+    for (let seed = 1; seed <= 300; seed++) {
+      const boss = applyNextStage(shopGame({ stageIndex: BOSS_STAGE_INDEX - 1, seed }));
+
+      seen.add(JSON.stringify(boss.stage?.rule));
+    }
+
+    expect(seen).toEqual(new Set(BOSS_RULES.map((rule) => JSON.stringify(rule))));
+  });
+
+  it("adds the Unstable cards of an extraUnstable rule to the stage's draw pile, not to the deck", () => {
+    const unstableIn = (cards: readonly { kind: string }[]): number =>
+      cards.filter((card) => card.kind === "unstable").length;
+
+    for (let seed = 1; seed <= 500; seed++) {
+      const game = applyNextStage(shopGame({ stageIndex: BOSS_STAGE_INDEX - 1, seed }));
+      const stage = game.stage;
+      const rule = stage?.rule;
+
+      if (stage === null || rule?.kind !== "extraUnstable") {
+        continue;
+      }
+
+      expect(stage.drawPile).toHaveLength(game.deck.length + rule.cards);
+      expect(unstableIn(stage.drawPile)).toBe(unstableIn(game.deck) + rule.cards);
+
+      return;
+    }
+
+    throw new Error("No seed up to 500 rolled the extraUnstable rule");
+  });
+
+  it("picks mobs with the seed: the same seed repeats them, other seeds give others", () => {
+    const names = new Set<string | undefined>();
+
+    for (let seed = 1; seed <= 40; seed++) {
+      const game = applyPick(createGame(seed), "fire");
+
+      names.add(game.stage?.name);
+      expect(applyPick(createGame(seed), "fire").stage?.name).toBe(game.stage?.name);
+    }
+
+    expect(names.size).toBeGreaterThan(1);
+  });
+
+  it("can give a different enemy for the same stage in a later round", () => {
+    let differing = 0;
+
+    for (let seed = 1; seed <= 40; seed++) {
+      const round1 = applyPick(createGame(seed), "fire");
+      const round2 = applyNextStage(shopGame({ stageIndex: 2, seed }));
+
+      if (round1.stage?.name !== round2.stage?.name) {
+        differing += 1;
+      }
+    }
+
+    expect(differing).toBeGreaterThan(0);
+  });
+});
+
 describe("reordering the loadout", () => {
   it("selecting two slots swaps them and logs it", () => {
     let game = stageGame();
@@ -445,8 +656,8 @@ describe("reordering the loadout", () => {
     game = applySelectSlot(game, 0);
     expect(game.selectedSlot).toBe(0);
 
-    game = applySelectSlot(game, 2);
-    expect(game.loadout).toEqual([null, pierce, crackedStaff, null, null]);
+    game = applySelectSlot(game, 1);
+    expect(game.loadout).toEqual([pierce, crackedStaff, null, null, null]);
     expect(game.selectedSlot).toBe(null);
     expect(game.log.at(-1)).toContain("Swapped slot 1");
   });
@@ -458,14 +669,14 @@ describe("reordering the loadout", () => {
     expect(game.loadout).toEqual(reference);
   });
 
-  it("changes the score when swapping the loadout cards around the fixed element", () => {
+  it("changes the score when the loadout cards are swapped, while the element still triggers first", () => {
     let game = stageGame(makeState({ drawPile: [num(5), unstable, num(3)] }));
-    game = applySelectSlot(applySelectSlot(game, 0), 2); // fixed Fire, then Pierce, then Staff
+    game = applySelectSlot(applySelectSlot(game, 0), 1); // Pierce in slot 1, Staff in slot 2
 
     for (let i = 0; i < 3; i++) {
       game = applyDraw(game);
     }
-    // 16 +20 = 36, ×1.5 = 54, +20 = 74
+    // 16, Fire +20 = 36, Pierce ×1.5 = 54, Staff +20 = 74
     expect(applyRelease(game).stage?.totalDamage).toBe(74);
   });
 
@@ -478,7 +689,7 @@ describe("reordering the loadout", () => {
   it("works on the reward and shop screens too, but not on a locked slot", () => {
     expect(applySelectSlot(rewardGame(), 1).selectedSlot).toBe(1);
     expect(applySelectSlot(shopGame(), 1).selectedSlot).toBe(1);
-    expect(applySelectSlot(shopGame(), 3).selectedSlot).toBe(null);
+    expect(applySelectSlot(shopGame(), 2).selectedSlot).toBe(null);
   });
 });
 
@@ -540,7 +751,7 @@ describe("a whole run", () => {
 });
 
 describe("the cast report for the UI replay", () => {
-  // power 8 × 2 = 16, Staff +20, Fire +20, Pierce ×1.5 = 84
+  // power 8 × 2 = 16, Fire +20, Staff +20, Pierce ×1.5 = 84
   const threeCards = [num(5), unstable, num(3)];
 
   it("a release records the trace, score, damage and the game just before it", () => {

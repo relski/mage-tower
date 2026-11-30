@@ -62,7 +62,8 @@ const SOUNDS: Record<SoundName, readonly Tone[]> = {
 // the player's choice to turn sound off, kept under its own key so abandoning a run keeps it
 export const MUTED_KEY = "mage-tower:muted";
 
-const MASTER_VOLUME = 0.4;
+// the overall level of every sound effect (0 to 1); raise or lower this to change them all at once
+const MASTER_VOLUME = 0.8;
 
 function readMuted(): boolean {
   try {

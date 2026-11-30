@@ -35,7 +35,12 @@ import { ITEMS } from "../data/cards/items";
 import { MODIFIERS } from "../data/cards/modifiers";
 import { createStartingDeck } from "../data/channel-deck";
 import { BOSS_RULES } from "../data/stages/bosses";
-import { ROUND_STAGES } from "../data/stages/rounds";
+import {
+  BOSS_POOL,
+  BOSS_STAGE_INDEX,
+  MOB_POOL,
+  STAGES_PER_ROUND,
+} from "../data/stages/rounds";
 import {
   DEFAULT_CHANNEL_RULES,
   SELL_CARD_PRICE,
@@ -62,7 +67,7 @@ export type Game = {
   startSeed: number;             // shown in the UI so a run can be repeated
   seed: number;                  // RNG state outside of a stage
   roundNumber: number;           // current wave number, starting at 1
-  stageIndex: number;            // index into ROUND_STAGES
+  stageIndex: number;            // the stage of the round: the mobs first, the boss last
   element: Card | null;          // immutable for the run, outside the loadout
   loadout: Loadout;
   unlockedSlots: number;
@@ -126,7 +131,7 @@ export function rulesFor(game: Game): ChannelRules {
 
 function stageIntro(config: StageSetup, index: number, roundNumber: number): string[] {
   const lines = [
-    `Round ${roundNumber} · Stage ${index + 1}/${ROUND_STAGES.length}: ${config.name} (HP ${config.hp}, ${config.casts} casts)`,
+    `Round ${roundNumber} · Stage ${index + 1}/${STAGES_PER_ROUND}: ${config.name} (HP ${config.hp}, ${config.casts} casts)`,
   ];
 
   if (config.rule !== null) {
@@ -141,14 +146,25 @@ function startStage(
   roundNumber: number,
   deck: readonly ChannelCard[],
   seed: number,
+  previousEnemy: string | null,
 ): { config: StageSetup; stage: StageState; seed: number } {
-  const definition: StageConfig | undefined = ROUND_STAGES[stageIndex];
-
-  if (definition === undefined) {
-    throw new Error(`No stage is configured at index ${stageIndex}`);
+  if (!Number.isInteger(stageIndex) || stageIndex < 0 || stageIndex > BOSS_STAGE_INDEX) {
+    throw new Error(`There is no stage ${stageIndex} in a round`);
   }
 
-  const baseHp = randomInteger(definition.hp.minValue, definition.hp.maxValue, seed);
+  // The last stage of a round is a boss. Every other stage is a random mob from the shared pool,
+  // never the one just fought. The pick uses the seed, so a run can be repeated.
+  let pool: readonly StageConfig[] = BOSS_POOL;
+
+  if (stageIndex !== BOSS_STAGE_INDEX) {
+    const others = MOB_POOL.filter((mob) => mob.name !== previousEnemy);
+
+    pool = others.length > 0 ? others : MOB_POOL;
+  }
+
+  const enemy = pickRandom(pool, seed);
+  const definition: StageConfig = enemy.value;
+  const baseHp = randomInteger(definition.hp.minValue, definition.hp.maxValue, enemy.seed);
   let nextSeed = baseHp.seed;
   let hp = baseHp.value;
 
@@ -164,7 +180,7 @@ function startStage(
 
   let rule = definition.rule;
 
-  if (stageIndex === ROUND_STAGES.length - 1) {
+  if (stageIndex === BOSS_STAGE_INDEX) {
     const bossRule = pickRandom(BOSS_RULES, nextSeed);
     rule = bossRule.value;
     nextSeed = bossRule.seed;
@@ -177,9 +193,18 @@ function startStage(
     rule,
   };
 
+  // a boss rule can add Unstable cards to this stage's draw pile (the run's deck is untouched)
+  const stageDeck: ChannelCard[] = [...deck];
+
+  if (rule?.kind === "extraUnstable") {
+    for (let i = 0; i < rule.cards; i++) {
+      stageDeck.push({ kind: "unstable" });
+    }
+  }
+
   return {
     config,
-    stage: createStage(config, deck, nextSeed),
+    stage: createStage(config, stageDeck, nextSeed),
     seed: nextSeed,
   };
 }
@@ -201,7 +226,7 @@ export function applyPick(game: Game, elementId: string): Game {
   }
 
   const start = createStartingLoadout(MODIFIERS, ITEMS, game.seed);
-  const firstStage = startStage(0, 1, game.deck, start.seed);
+  const firstStage = startStage(0, 1, game.deck, start.seed, null);
 
   return {
     ...game,
@@ -221,6 +246,29 @@ export function applyPick(game: Game, elementId: string): Game {
       ...stageIntro(firstStage.config, 0, 1),
     ],
   };
+}
+
+// Re-rolls the run with a fresh seed and the same element, so the loadout and the first enemy are
+// rolled again (the starting loadout popup offers it). Only possible while nothing has been
+// played yet: before the first draw of the first stage.
+export function applyReroll(game: Game, seed: number): Game {
+  const stage = game.stage;
+
+  if (
+    game.phase !== "stage" ||
+    game.element === null ||
+    stage === null ||
+    game.roundNumber !== 1 ||
+    game.stageIndex !== 0 ||
+    stage.castNumber !== 1 ||
+    stage.channel.length > 0 ||
+    stage.discardPile.length > 0 ||
+    stage.totalDamage > 0
+  ) {
+    return game;
+  }
+
+  return applyPick(createGame(seed), game.element.id);
 }
 
 // the shop opens after the reward pick (or after skipping it)
@@ -261,7 +309,7 @@ function releaseStage(game: Game): Game {
   const castNumber = game.stage.castNumber;
   const result = releaseCast(game.stage, game.loadout, game.element);
   const stage = result.nextState;
-  const lastStage = game.stageIndex === ROUND_STAGES.length - 1;
+  const lastStage = game.stageIndex === BOSS_STAGE_INDEX;
 
   // the UI replays the cast from this; the copy of the game must not hold the previous report,
   // or every cast would keep the one before it alive
@@ -536,10 +584,16 @@ export function applyNextStage(game: Game): Game {
     return game;
   }
 
-  const startsNextRound = game.stageIndex === ROUND_STAGES.length - 1;
+  const startsNextRound = game.stageIndex === BOSS_STAGE_INDEX;
   const roundNumber = startsNextRound ? game.roundNumber + 1 : game.roundNumber;
   const stageIndex = startsNextRound ? 0 : game.stageIndex + 1;
-  const nextStage = startStage(stageIndex, roundNumber, game.deck, game.seed);
+  const nextStage = startStage(
+    stageIndex,
+    roundNumber,
+    game.deck,
+    game.seed,
+    game.stage?.name ?? null,
+  );
 
   return {
     ...game,
@@ -637,6 +691,13 @@ export function subscribe(listener: () => void): () => void {
 
 export function pick(elementId: string): void {
   update(applyPick(current, elementId));
+}
+
+// a new seed from the clock, never the one the run already has
+export function reroll(): void {
+  const now = Date.now();
+
+  update(applyReroll(current, now === current.startSeed ? now + 1 : now));
 }
 
 export function draw(): void {

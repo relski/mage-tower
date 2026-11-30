@@ -3,12 +3,17 @@ import { pickRandom } from "./rng";
 
 export const SLOT_COUNT = 5;
 
-// The element stays outside the loadout but keeps its original position between slot 1 and slot 2.
+// The element stays outside the loadout and takes no slot: its effect triggers first, before
+// every loadout card, and the loadout cards then trigger from slot 1 to slot 5.
 export function cardsInEffectOrder(loadout: Loadout, element: Card | null): (Card | null)[] {
-  const cards = [...loadout];
-  cards.splice(1, 0, element);
+  return [element, ...loadout];
+}
 
-  return cards;
+// the same order, but each entry also says which loadout slot its card is in (null for the element)
+export type SlotEntry = { card: Card | null, slot: number | null };
+
+export function slotsInEffectOrder(loadout: Loadout, element: Card | null): SlotEntry[] {
+  return [{ card: element, slot: null }, ...loadout.map((card, slot) => ({ card, slot }))];
 }
 
 // the starting loadout: a random item and modifier, followed by three empty slots

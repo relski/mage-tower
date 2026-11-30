@@ -9,7 +9,7 @@ import type {
   Trigger,
 } from "./types";
 import { channelMultiplier, channelPower, isBackfired, unstableCount } from "./channel";
-import { cardsInEffectOrder } from "./loadout";
+import { slotsInEffectOrder } from "./loadout";
 import { nextRandom } from "./rng";
 import { getChannelRules } from "./rules";
 
@@ -85,8 +85,8 @@ function applyAction(
   }
 }
 
-// resolves one cast: the channel gives the starting damage, then slot 1, the element,
-// and slots 2 through 5 trigger in order. Only stacks and the seed change in nextState;
+// resolves one cast: the channel gives the starting damage, then the element and slots 1
+// through 5 trigger in order. Only stacks and the seed change in nextState;
 // the stage bookkeeping (damage, casts, discard) happens in round.ts.
 export function resolveCast(
   loadout: Loadout,
@@ -132,8 +132,19 @@ export function resolveCast(
     },
   ];
 
-  for (const card of cardsInEffectOrder(loadout, element)) {
+  for (const { card, slot } of slotsInEffectOrder(loadout, element)) {
     if (card === null) {
+      continue;
+    }
+
+    // two boss rules stop a card from scoring (the card stays in place)
+    if (state.rule?.kind === "silenceElement" && slot === null) {
+      trace.push({ source: card.name, description: "is silenced", total });
+      continue;
+    }
+
+    if (state.rule?.kind === "sealedSlot" && slot === state.rule.slot) {
+      trace.push({ source: card.name, description: "is sealed", total });
       continue;
     }
 
@@ -154,6 +165,23 @@ export function resolveCast(
         trace.push({ source: card.name, description: result.description + lucky, total });
       }
     }
+  }
+
+  // two boss rules change the cast's final damage, after every card has triggered
+  if (state.rule?.kind === "armor") {
+    const reduced = Math.max(0, total - state.rule.value);
+
+    if (reduced !== total) {
+      const taken = total - reduced;
+
+      total = reduced;
+      trace.push({ source: "Boss rule", description: `armor takes ${taken}`, total });
+    }
+  }
+
+  if (state.rule?.kind === "halfFirstCast" && state.castNumber === 1) {
+    total = Math.floor(total / 2);
+    trace.push({ source: "Boss rule", description: "first cast is halved", total });
   }
 
   return {

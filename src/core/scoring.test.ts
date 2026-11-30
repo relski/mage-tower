@@ -21,7 +21,14 @@ describe("resolveCast: reference casts", () => {
       description: "power 8 × 2 (3 cards)",
       total: 16,
     });
-    expect(result.trace.map((step) => step.total)).toEqual([16, 36, 56, 56, 84]);
+    expect(result.trace.map((step) => step.total)).toEqual([16, 36, 36, 56, 84]);
+    // the element triggers first, then the loadout cards from slot 1
+    expect(result.trace.slice(1).map((step) => step.source)).toEqual([
+      fire.name,
+      fire.name,
+      crackedStaff.name,
+      pierce.name,
+    ]);
     expect(result.nextState.stacks).toEqual({ burn: 1 });
   });
 
@@ -38,11 +45,12 @@ describe("resolveCast: reference casts", () => {
     expect(result.nextState.stacks).toEqual({ burn: 2 });
   });
 
-  it("scores 64 when the item and modifier are reordered around the fixed element", () => {
+  it("scores 74 when the item and modifier are swapped: the element still triggers first", () => {
     const reordered: Loadout = [pierce, crackedStaff, null, null, null];
     const state = makeState({ channel: [num(5), unstable, num(3)] });
 
-    expect(resolveCast(reordered, state, fire).score).toBe(64);
+    // 16, Fire +20 = 36, Pierce ×1.5 = 54, Staff +20 = 74
+    expect(resolveCast(reordered, state, fire).score).toBe(74);
   });
 });
 

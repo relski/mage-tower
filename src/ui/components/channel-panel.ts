@@ -37,7 +37,7 @@ export function channelPanel(
 
   const stats =
     channel.length === 0
-      ? `<p class="channel-stats muted">Draw cards to build a channel.</p>`
+      ? `<p class="channel-stats muted">Draw cards to channel a spellcast.</p>`
       : `<p class="channel-stats">Power ${channelPower(channel, rules)} × ${channelMultiplier(channel.length, rules)} · Unstable ${unstableCount(channel)}/${rules.unstableLimit}</p>`;
 
   return `

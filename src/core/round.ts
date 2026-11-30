@@ -111,9 +111,20 @@ export function releaseCast(
   }
 
   const result = resolveCast(loadout, state, element);
+  const rule = state.rule;
+  let trace = result.trace;
 
-  const totalDamage = state.totalDamage + result.score;
-  const castsRemaining = state.castsRemaining - 1;
+  let totalDamage = state.totalDamage + result.score;
+  let castsRemaining = state.castsRemaining - 1;
+
+  // boss rule: a backfire uses up more than one cast
+  if (result.backfired && rule?.kind === "backfireCost" && rule.casts > 1) {
+    castsRemaining = Math.max(0, state.castsRemaining - rule.casts);
+    trace = [
+      ...trace,
+      { source: "Boss rule", description: `the backfire costs ${rule.casts} casts`, total: 0 },
+    ];
+  }
 
   let status: StageStatus = "ready";
 
@@ -121,6 +132,15 @@ export function releaseCast(
     status = "cleared";
   } else if (castsRemaining <= 0) {
     status = "failed";
+  }
+
+  // boss rule: the boss heals after a cast that did not end the stage
+  if (status === "ready" && rule?.kind === "regeneration" && rule.heal > 0) {
+    totalDamage = Math.max(0, totalDamage - rule.heal);
+    trace = [
+      ...trace,
+      { source: "Boss rule", description: `heals ${rule.heal} HP`, total: result.score },
+    ];
   }
 
   let drawPile = state.drawPile;
@@ -139,6 +159,7 @@ export function releaseCast(
 
   return {
     ...result,
+    trace,
     nextState: {
       ...result.nextState,
       totalDamage,

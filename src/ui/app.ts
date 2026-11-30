@@ -8,6 +8,7 @@ import {
   nextStage,
   pick,
   release,
+  reroll,
   restart,
   selectSlot,
   sellCard,
@@ -21,6 +22,7 @@ import { castTimeline, drainDamage } from "./animation/cast-timeline";
 import type { DrainFrame } from "./animation/cast-timeline";
 import { playSound, toggleMuted, unlockAudio } from "./audio/sound";
 import { hpLabel } from "./components/enemy-panel";
+import { startingLoadoutPopup } from "./components/start-popup";
 import { DEFAULT_TAB, isTabName } from "./components/tab-section";
 import type { TabName } from "./components/tab-section";
 import { pickScreen } from "./screens/pick-screen";
@@ -41,7 +43,7 @@ function view(game: Game, ui: UiState): string {
   let screen: string;
 
   if (game.stage === null) {
-    screen = pickScreen(game);
+    screen = pickScreen(game, ui);
   } else if (game.phase === "reward") {
     screen = rewardScreen(game, game.stage, ui);
   } else if (game.phase === "shop") {
@@ -50,7 +52,10 @@ function view(game: Game, ui: UiState): string {
     screen = stageScreen(game, game.stage, ui);
   }
 
-  return `<main class="game">${screen}</main>`;
+  // after the element is chosen, a popup shows the starting loadout over the first stage
+  const popup = ui.startingLoadoutOpen && game.stage !== null ? startingLoadoutPopup(game) : "";
+
+  return `<main class="game">${screen}${popup}</main>`;
 }
 
 export function mountApp(root: HTMLElement): void {
@@ -63,6 +68,10 @@ export function mountApp(root: HTMLElement): void {
   let menuOpen = false;
   // The card reward waiting for a Yes or No in the confirmation popup (an index into the reward options).
   let confirmReward: number | null = null;
+  // The element selected on the pick screen (null shows the first one as selected).
+  let pickElement: string | null = null;
+  // The starting loadout popup, shown over the first stage after the element is chosen.
+  let startingLoadoutOpen = false;
   // The selected tab of the stage screen. It goes back to the default after every draw and
   // release and when a stage starts, but not when loadout slots are selected or swapped
   // (a swap takes two taps on the Loadout tab).
@@ -186,6 +195,8 @@ export function mountApp(root: HTMLElement): void {
       activeTab,
       shopTab,
       confirmReward,
+      pickElement,
+      startingLoadoutOpen,
     });
 
     const body = root.querySelector<HTMLElement>("[data-scroll-key]");
@@ -263,10 +274,29 @@ export function mountApp(root: HTMLElement): void {
         }
         break;
       }
+      case "select-element":
+        pickElement = button.dataset.id ?? null;
+        playSound("tap");
+        render();
+        break;
       case "pick":
         activeTab = DEFAULT_TAB;
+        startingLoadoutOpen = true;
         playSound("tap");
         pick(button.dataset.id ?? "");
+        break;
+      case "start-run":
+        startingLoadoutOpen = false;
+        playSound("tap");
+        render();
+        break;
+      case "reroll":
+        // a new seed with the same element: the loadout and the first enemy are rolled again,
+        // and the popup stays open to show them
+        activeTab = DEFAULT_TAB;
+        clearBackfirePreview();
+        playSound("tap");
+        reroll();
         break;
       case "draw": {
         const before = getGame();
@@ -397,6 +427,8 @@ export function mountApp(root: HTMLElement): void {
       case "restart":
         activeTab = DEFAULT_TAB;
         shopTab = DEFAULT_SHOP_TAB;
+        pickElement = null;
+        startingLoadoutOpen = false;
         clearBackfirePreview();
         restart();
         break;
@@ -405,6 +437,8 @@ export function mountApp(root: HTMLElement): void {
         if (window.confirm("Abandon this run? Your progress will be lost.")) {
           activeTab = DEFAULT_TAB;
           shopTab = DEFAULT_SHOP_TAB;
+          pickElement = null;
+          startingLoadoutOpen = false;
           clearBackfirePreview();
           restart();
         }
@@ -421,10 +455,17 @@ export function mountApp(root: HTMLElement): void {
 
   subscribe(render);
 
-  // Escape answers No in the confirmation popup
+  // Escape answers No in the reward popup, and closes the starting loadout popup
   window.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && confirmReward !== null) {
+    if (event.key !== "Escape") {
+      return;
+    }
+
+    if (confirmReward !== null) {
       confirmReward = null;
+      render();
+    } else if (startingLoadoutOpen) {
+      startingLoadoutOpen = false;
       render();
     }
   });

@@ -11,7 +11,7 @@ import type {
 import { ELEMENTS } from "../data/cards/elements";
 import { ITEMS } from "../data/cards/items";
 import { MODIFIERS } from "../data/cards/modifiers";
-import { ROUND_STAGES } from "../data/stages/rounds";
+import { STAGES_PER_ROUND } from "../data/stages/rounds";
 import { MAX_CHANNEL_SIZE, STARTING_UNLOCKED_SLOTS } from "../data/tuning";
 import type { Game, PendingCard, Phase } from "./game";
 
@@ -174,6 +174,19 @@ function isStageRule(value: unknown): value is StageRule {
       return isFiniteNumber(value.max);
     case "halfValueAbove":
       return isFiniteNumber(value.threshold);
+    case "silenceElement":
+    case "halfFirstCast":
+      return true;
+    case "armor":
+      return isInteger(value.value) && value.value >= 0;
+    case "extraUnstable":
+      return isInteger(value.cards) && value.cards >= 0;
+    case "regeneration":
+      return isInteger(value.heal) && value.heal >= 0;
+    case "backfireCost":
+      return isInteger(value.casts) && value.casts >= 1;
+    case "sealedSlot":
+      return isInteger(value.slot) && value.slot >= 0 && value.slot < SLOT_COUNT;
     default:
       return false;
   }
@@ -361,7 +374,7 @@ export function deserializeGame(raw: unknown): Game | null {
     saved.roundNumber < 1 ||
     !isInteger(saved.stageIndex) ||
     saved.stageIndex < 0 ||
-    saved.stageIndex >= ROUND_STAGES.length ||
+    saved.stageIndex >= STAGES_PER_ROUND ||
     !isInteger(saved.unlockedSlots) ||
     saved.unlockedSlots < STARTING_UNLOCKED_SLOTS ||
     saved.unlockedSlots > SLOT_COUNT ||

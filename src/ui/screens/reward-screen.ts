@@ -1,6 +1,6 @@
 import { describeReward } from "../../core/run";
 import type { StageState } from "../../core/types";
-import { ROUND_STAGES } from "../../data/stages/rounds";
+import { STAGES_PER_ROUND } from "../../data/stages/rounds";
 import { SKIP_REWARD_GOLD } from "../../data/tuning";
 import type { Game } from "../../state/game";
 import { typeBadge } from "../components/card-type";
@@ -62,7 +62,7 @@ export function rewardScreen(game: Game, stage: StageState, ui: UiState): string
   const rewards = `
     <section class="panel">
       <h2>Reward</h2>
-      <p class="muted">Round ${game.roundNumber} · Stage ${game.stageIndex + 1}/${ROUND_STAGES.length}: ${escapeHtml(stage.name)} is down. Pick one.</p>
+      <p class="muted">Round ${game.roundNumber} · Stage ${game.stageIndex + 1}/${STAGES_PER_ROUND}: ${escapeHtml(stage.name)} is down. Pick one.</p>
       <div class="choices">${options}</div>
     </section>`;
 
