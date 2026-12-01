@@ -50,9 +50,9 @@ export const shieldKnight: StageConfig = {
 // a mild version of the boss's half-value rule: only the biggest number cards are cut
 export const crystalGargoyle: StageConfig = {
   name: "Crystal Gargoyle",
-  hp: { minValue: 280, maxValue: 320 },
-  hpGrowthPerRound: { minValue: 30, maxValue: 40 },
-  casts: 4,
+  hp: { minValue: 260, maxValue: 300 },
+  hpGrowthPerRound: { minValue: 20, maxValue: 30 },
+  casts: 5,
   rule: { kind: "halfValueAbove", threshold: 5 },
 };
 
