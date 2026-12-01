@@ -285,6 +285,12 @@
 }
 
 /* the enemy tab: picture, name with round and stage, HP meter, boss rule */
+
+.round-info {
+  display: flex;
+  justify-content: space-between;
+}
+
 .enemy-view {
   flex: 1;
   display: flex;
@@ -318,6 +324,7 @@
   display: block;
   border-radius: inherit;
   object-fit: cover;
+  aspect-ratio: 4/3;
 }
 
 .enemy-title {
@@ -365,7 +372,7 @@
 .channel-slot {
   display: grid;
   place-items: center;
-  height: 64px;
+  height: 90px;
   font-size: var(--font-xl);
   font-weight: bold;
   border: 1px solid;
@@ -420,7 +427,7 @@
 
 .round-progress-step:not(:last-child)::after {
   position: absolute;
-  top: 6px;
+  top: 9px;
   left: 50%;
   z-index: -1;
   width: 100%;
@@ -443,8 +450,8 @@
 }
 
 .round-progress-dot {
-  width: 14px;
-  height: 14px;
+  width: 20px;
+  height: 20px;
   box-sizing: border-box;
   border: 2px solid var(--border);
   border-radius: 50%;

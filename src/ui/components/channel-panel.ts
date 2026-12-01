@@ -38,12 +38,16 @@ export function channelPanel(
   const stats =
     channel.length === 0
       ? `<p class="channel-stats muted">Draw cards to channel a spellcast.</p>`
-      : `<p class="channel-stats">Power ${channelPower(channel, rules)} × ${channelMultiplier(channel.length, rules)} · Unstable ${unstableCount(channel)}/${rules.unstableLimit}</p>`;
+      : `<p class="channel-stats">
+          <span>Power: ${channelPower(channel, rules)}</span>
+          <span>Multiplier: ${channelMultiplier(channel.length, rules)}</span>
+          <span>Unstable: ${unstableCount(channel)}/${rules.unstableLimit}</span>
+        </p>`;
 
   return `
     <section class="panel channel-panel${backfirePreview !== null ? " backfire" : ""}">
       <div class="channel-head">
-        <span>Pile ${stage.drawPile.length} (${icon("unstable")}<span class="sr-only">Unstable cards left </span>${unstableLeft}) · Discard ${stage.discardPile.length}</span>
+        <span>Mana cards ${stage.drawPile.length - unstableLeft} (${icon("unstable")}<span class="sr-only">Unstable cards left </span>${unstableLeft})</span>
         <span>Casts<span class="sr-only"> left</span> ${stage.castsRemaining}</span>
       </div>
       <div class="channel-slots" style="--slots: ${MAX_CHANNEL_SIZE}" role="list" aria-label="Drawn channel cards">${slots}</div>

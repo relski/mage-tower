@@ -4,10 +4,10 @@ export const fire: Card = {
   id: "fire",
   name: "Fire",
   type: "element",
-  description: "+20 damage, +3 per burn stack, then gain a burn stack",
+  description: "+25 damage, +5 per burn stack, then gain a burn stack",
   effects: [
-    { trigger: { kind: "always" }, action: { kind: "addDamage", value: 20 } },
-    { trigger: { kind: "always" }, action: { kind: "addDamagePerStack", stack: "burn", value: 3 } },
+    { trigger: { kind: "always" }, action: { kind: "addDamage", value: 25 } },
+    { trigger: { kind: "always" }, action: { kind: "addDamagePerStack", stack: "burn", value: 5 } },
     { trigger: { kind: "always" }, action: { kind: "addStack", stack: "burn" } },
   ],
 };

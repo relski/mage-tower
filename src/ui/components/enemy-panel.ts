@@ -35,10 +35,13 @@ export function enemyPanel(game: Game, stage: StageState, cast: CastView | null)
 
   return `
     <section class="panel enemy-view">
+      <div class="round-info">
+        <span>ROUND ${game.roundNumber}</span>
+        <span>STAGE ${game.stageIndex + 1}/${STAGES_PER_ROUND}</span>
+      </div>
       <div class="enemy-image${cast?.hit ? " hit" : ""}" role="img" aria-label="${escapeHtml(stage.name)}">${enemyArt(stage.name)}${cast !== null ? castReadout(cast) : ""}</div>
       <div class="enemy-title">
         <span class="enemy-name">${escapeHtml(stage.name)}</span>
-        <span class="muted">R${game.roundNumber} · ${game.stageIndex + 1}/${STAGES_PER_ROUND}</span>
       </div>
       <div class="damage-meter">
         <label for="stage-hp">${hpLabel(remainingHp, stage.targetHp)}</label>

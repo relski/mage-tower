@@ -53,7 +53,7 @@ export const crystalGargoyle: StageConfig = {
   hp: { minValue: 280, maxValue: 320 },
   hpGrowthPerRound: { minValue: 30, maxValue: 40 },
   casts: 4,
-  rule: { kind: "halfValueAbove", threshold: 7 },
+  rule: { kind: "halfValueAbove", threshold: 5 },
 };
 
 // a plain fight, a little tougher than the Goblin Scout

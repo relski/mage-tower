@@ -11,7 +11,7 @@ Version history:
   - Boss rules are selected randomly per boss stage. Enemy and boss HP use seeded ranges, gain seeded growth in later rounds, and the three-stage round repeats until defeat; a shop opens after each boss.
   - The chosen element is immutable and outside the loadout. Runs start with one random item and modifier plus three empty slots, and any loadout card can be sold in a shop for 5 gold.
   - Drawn channel cards are shown as colored boxes, Unstable cards use a neutral color, and a failed cast stays visible with a red panel for one second before clearing. The enemy-HP meter starts full and drains as damage is dealt.
-  - Element defaults and score tests were updated to current balance values (Fire +3 per burn stack, Lightning +17 damage, Earth +24 damage).
+  - Element defaults and score tests were updated to current balance values (Fire +5 per burn stack, Lightning +17 damage, Earth +24 damage).
 - v0.5 follows a code review:
   - When a cast leaves the draw pile empty and the stage goes on, the discard pile is shuffled back into the draw pile. Before, a small deck could leave the player unable to draw or release.
   - The boss now pays stage-clear gold like every other stage (it still gives no reward pick).
@@ -87,7 +87,7 @@ A round has two mob stages and then the boss. Each mob stage picks a random mob 
 | Bog Slime (long fight) | 340–380 | 30–40 | 6 | none |
 | Stone Golem | 280–320 | 30–40 | 4 | none |
 | Shield Knight | 280–320 | 30–40 | 4 | multiplier cap ×2.5 |
-| Crystal Gargoyle | 280–320 | 30–40 | 4 | half value above 7 |
+| Crystal Gargoyle | 280–320 | 30–40 | 4 | half value above 5 |
 | Skeleton Guard | 250–290 | 25–35 | 4 | none |
 | Cave Spider (weak fight) | 200–240 | 20–30 | 4 | none |
 | Cinder Imp (short fight) | 190–220 | 15–25 | 3 | none |
@@ -155,7 +155,7 @@ Scores are whole numbers: the total is rounded down after every multiplication. 
 
 | Element | Identity | Numbers |
 | --- | --- | --- |
-| Fire | **Burn:** each cast adds a burn stack, and later casts gain bonus damage per stack | +20 damage, +3 per stack |
+| Fire | **Burn:** each cast adds a burn stack, and later casts gain bonus damage per stack | +25 damage, +5 per stack |
 | Ice | **Rhythm:** every 3rd cast is frozen and scores a large multiplier | +15 damage, 3rd cast ×3 |
 | Lightning | **Surge:** a chance to trigger a bonus, plus a bonus when the channel has an Unstable card | +17 damage, 25% chance of ×2, +15 damage with an Unstable card |
 | Earth | **Reserves:** the channel tolerates one more Unstable card, so backfire happens on the 3rd instead of the 2nd | +24 damage, tolerance +1 |
@@ -239,11 +239,11 @@ Any modifier or item in an unlocked loadout slot can be sold in the shop for 5 g
 
 ### Reference casts (test cases)
 
-Effect order: fixed Fire (+20 damage, +3 per burn stack, then gain a burn stack), then Cracked Staff (+20 damage on the first cast of a stage) in slot 1, then Pierce (×1.5) in slot 2.
+Effect order: fixed Fire (+25 damage, +5 per burn stack, then gain a burn stack), then Cracked Staff (+20 damage on the first cast of a stage) in slot 1, then Pierce (×1.5) in slot 2.
 
-- **Cast 1:** draw 5, Unstable, 3, then release. Power is 8, three cards gives ×2, so 16. Fire +20 = 36, Staff +20 = 56, Pierce ×1.5 = **84**.
+- **Cast 1:** draw 5, Unstable, 3, then release. Power is 8, three cards gives ×2, so 16. Fire +25 = 41, Staff +20 = 61, Pierce ×1.5 = **91**.
 - **Cast 2** (1 burn stack): draw 4, 4, then release. Power is 8, two cards gives ×1.5, so 12. Fire +20 +3 = 35. Staff is inactive. Pierce ×1.5 rounds down to **52**.
-- **Order test:** put Pierce in slot 1 and Cracked Staff in slot 2. The fixed Fire still triggers first: 16 + 20 = 36, Pierce ×1.5 = 54, Staff +20 = **74**.
+- **Order test:** put Pierce in slot 1 and Cracked Staff in slot 2. The fixed Fire still triggers first: 16 + 25 = 41, Pierce ×1.5 = 61, Staff +20 = **81**.
 - **Backfire test:** draw Unstable, then Unstable. The cast scores **0**.
 
 These replace the v0.1 reference round, and they depend on Fire, Pierce and Cracked Staff keeping their current numbers.
@@ -306,7 +306,7 @@ The pick, reward, shop and lost screens use the same one-screen layout, with no 
 - **Structure:** a pure-logic game core with no UI dependencies (cards, channel, loadout, scoring, stage state, rewards, shop), and a separate UI layer. The core can then be unit-tested without rendering.
 - **First UI:** a plain text UI in the page for fast feedback. Real UI and animation come after the loop feels good.
 - **Rendering:** DOM and CSS, since the game is mostly cards, text, and number animation.
-- **Tooling:** Vite for the dev server and build, Vitest for tests, and GitHub Pages for hosting (a GitHub Actions workflow tests, builds and deploys on every push to `main`).
+- **Tooling:** Vite for the dev server and build, Vitest for tests, a balance simulator (`npm run balance`), and GitHub Pages for hosting (a GitHub Actions workflow tests, builds and deploys on every push to `main`).
 - **Data-driven content:** cards defined as data (TypeScript objects) with effect hooks, so adding a card does not mean rewriting the engine.
 - **More detail:** see [architecture.md](./architecture.md) for the folder structure and code conventions.
 
@@ -338,9 +338,10 @@ The pick, reward, shop and lost screens use the same one-screen layout, with no 
 - **Loadout order may feel minor** next to the channel decision. Playtests should check that rearranging still matters.
 - **Balance:** multiplicative stacking can run away quickly, so stage HP must be tuned alongside card power. A simulation of every element, modifier and item combination (best fixed stopping strategy) gave average clear rates of about 78%, 60% and 46% for the three stages.
 - **Earth against the boss:** Earth is the strongest element on normal stages but is weakest against the ×2 multiplier cap, because its power comes from drawing deep. Random boss rules may change this matchup and should be playtested.
-- **Element first:** the element now triggers before the loadout cards. Fire's, Lightning's and Earth's flat damage is multiplied by the loadout's multipliers (stronger than before), while Ice's ×3 on every third cast multiplies only the channel and Ice's own +15, since the loadout's flat bonuses come after it (weaker than before). The balance simulation was run with the old order.
-- **Boss rule strength:** the ten rules are not equally hard, and every boss has the same HP. Silenced element may hit Fire and Lightning far harder than Earth, and Regeneration punishes slow builds. None of them has been through the balance simulation.
-- **No free third slot:** with only two slots, every early reward and purchase replaces a card until slot 3 is bought for 25 gold, which competes with a 20-gold card. This could slow the early game too much, and needs playtesting.
+- **Element first:** the element now triggers before the loadout cards. Fire's, Lightning's and Earth's flat damage is multiplied by the loadout's multipliers (stronger than before), while Ice's ×3 on every third cast multiplies only the channel and Ice's own +15, since the loadout's flat bonuses come after it (weaker than before). The first run of the balance simulator (`npm run balance`) used the new order and found Fire the weakest element and Earth the strongest.
+- **Boss rule strength:** the ten rules are not equally hard, and every boss has the same HP. Silenced element may hit Fire and Lightning far harder than Earth, and Regeneration punishes slow builds. In the first run of the balance simulator no rule stood out as extreme: Unstable limit −1 caused the most boss deaths (16%) and half value above 5 the fewest (6%).
+- **No free third slot:** with only two slots, every early reward and purchase replaces a card until slot 3 is bought for 25 gold, which competes with a 20-gold card. This could slow the early game too much, and needs playtesting. In a 30-seed what-if of the balance simulator, bringing the third slot back raised the chance of beating the first boss from 12% to 25%.
+- **Overall difficulty:** the first run of the balance simulator (3,000 games with a mediocre bot) beat the first boss in only 12% of the Fire runs that reached it and 30% to 37% of the others, and its runs ended with only 2.1 to 2.6 loadout cards. A person plays better than the bot, but the early game is probably too hard and growth too slow, and Fire is clearly the weakest element.
 - **Run economy:** gold is about 25 per stage and a card costs 20, which allows roughly one purchase per shop. A simple bot that always releases after 3 cards wins only a few percent of runs, so difficulty and growth need a human playtest.
 - **Text prototype limits:** a text UI can hide feel problems that animation would fix, and the reverse.
 

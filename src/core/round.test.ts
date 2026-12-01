@@ -141,13 +141,16 @@ describe("releaseCast", () => {
     });
     const result = release(state);
 
-    expect(result.score).toBe(84);
-    expect(result.nextState.totalDamage).toBe(84);
+    expect(result.score).toBe(91);
+    expect(result.nextState.totalDamage).toBe(91);
     expect(result.nextState.castsRemaining).toBe(3);
     expect(result.nextState.castNumber).toBe(2);
     expect(result.nextState.channel).toEqual([]);
-    expect(result.nextState.discardPile).toEqual([num(5), unstable, num(3)]);
-    expect(result.nextState.drawPile).toEqual([num(1), num(2)]);
+    expect(result.nextState.discardPile).toEqual([]);
+    expect(result.nextState.drawPile).toHaveLength(5);
+    expect(result.nextState.drawPile).toEqual(
+      expect.arrayContaining([num(1), num(2), num(5), unstable, num(3)]),
+    );
     expect(result.nextState.stacks).toEqual({ burn: 1 });
     expect(result.nextState.status).toBe("ready");
   });
@@ -176,7 +179,11 @@ describe("releaseCast", () => {
     expect(result.score).toBe(0);
     expect(result.nextState.castsRemaining).toBe(3);
     expect(result.nextState.totalDamage).toBe(0);
-    expect(result.nextState.discardPile).toEqual([unstable, unstable]);
+    expect(result.nextState.discardPile).toEqual([]);
+    expect(result.nextState.drawPile).toHaveLength(3);
+    expect(result.nextState.drawPile).toEqual(
+      expect.arrayContaining([num(1), unstable, unstable]),
+    );
     expect(result.nextState.status).toBe("ready");
   });
 
@@ -200,7 +207,7 @@ describe("releaseCast", () => {
 describe("a stage over several casts", () => {
   it("keeps the draw pile across casts and sends drawn cards to the discard pile", () => {
     let stage = makeState({
-      drawPile: [num(5), unstable, num(3), num(4), num(4), num(2)],
+      drawPile: [num(5), unstable, num(3), num(4), num(4), num(2), num(6), num(7), num(1), num(3)],
     });
 
     // cast 1: draw 5, Unstable, 3, then release
@@ -209,7 +216,7 @@ describe("a stage over several casts", () => {
     }
     stage = release(stage).nextState;
 
-    expect(stage.drawPile).toEqual([num(4), num(4), num(2)]);
+    expect(stage.drawPile).toEqual([num(4), num(4), num(2), num(6), num(7), num(1), num(3)]);
     expect(stage.discardPile).toEqual([num(5), unstable, num(3)]);
 
     // cast 2: draw 4, 4, then release
@@ -218,17 +225,17 @@ describe("a stage over several casts", () => {
     }
     stage = release(stage).nextState;
 
-    expect(stage.totalDamage).toBe(84 + 52);
+    expect(stage.totalDamage).toBe(91 + 63);
     expect(stage.castsRemaining).toBe(2);
     expect(stage.castNumber).toBe(3);
-    expect(stage.drawPile).toEqual([num(2)]);
-    expect(stage.discardPile).toHaveLength(5);
-    expect(stage.status).toBe("ready");
+    expect(stage.drawPile).toEqual([num(2), num(6), num(7), num(1), num(3)]);
+    expect(stage.discardPile).toEqual([num(5), unstable, num(3), num(4), num(4)]);
+    expect(stage.status).toBe("cleared");
   });
 });
 
 describe("reshuffling the discard pile", () => {
-  // power 8 × 2 = 16, Fire +20, Staff +20, Pierce ×1.5 = 84
+  // power 8 × 2 = 16, Fire +25, Staff +20, Pierce ×1.5 = 84
   const spent = [num(5), unstable, num(3)];
 
   it("shuffles the discard pile into the draw pile when a cast empties it", () => {
@@ -253,11 +260,22 @@ describe("reshuffling the discard pile", () => {
     expect(release(state).nextState.drawPile).toEqual(release(state).nextState.drawPile);
   });
 
-  it("leaves the piles alone while the draw pile still has cards", () => {
-    const state = makeState({ channel: spent, drawPile: [num(1)] });
+  it("reshuffles remaining draw and discard cards when fewer than five remain", () => {
+    const remaining = [num(1), num(2), num(4), num(6)];
+    const state = makeState({ channel: spent, drawPile: remaining });
     const next = release(state).nextState;
 
-    expect(next.drawPile).toEqual([num(1)]);
+    expect(next.drawPile).toHaveLength(remaining.length + spent.length);
+    expect(next.drawPile).toEqual(expect.arrayContaining([...remaining, ...spent]));
+    expect(next.discardPile).toEqual([]);
+  });
+
+  it("does not reshuffle when five cards remain", () => {
+    const remaining = [num(1), num(2), num(4), num(6), num(7)];
+    const state = makeState({ channel: spent, drawPile: remaining });
+    const next = release(state).nextState;
+
+    expect(next.drawPile).toEqual(remaining);
     expect(next.discardPile).toEqual(spent);
   });
 

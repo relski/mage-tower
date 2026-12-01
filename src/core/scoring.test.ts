@@ -14,14 +14,14 @@ describe("resolveCast: reference casts", () => {
     const state = makeState({ channel: [num(5), unstable, num(3)] });
     const result = resolveCast(loadout, state, fire);
 
-    expect(result.score).toBe(84);
+    expect(result.score).toBe(91);
     expect(result.backfired).toBe(false);
     expect(result.trace[0]).toEqual({
       source: "Channel",
       description: "power 8 × 2 (3 cards)",
       total: 16,
     });
-    expect(result.trace.map((step) => step.total)).toEqual([16, 36, 36, 56, 84]);
+    expect(result.trace.map((step) => step.total)).toEqual([16, 41, 41, 61, 91]);
     // the element triggers first, then the loadout cards from slot 1
     expect(result.trace.slice(1).map((step) => step.source)).toEqual([
       fire.name,
@@ -40,8 +40,8 @@ describe("resolveCast: reference casts", () => {
     });
     const result = resolveCast(loadout, state, fire);
 
-    expect(result.score).toBe(52);
-    expect(result.trace.map((step) => step.total)).toEqual([12, 32, 35, 35, 52]);
+    expect(result.score).toBe(63);
+    expect(result.trace.map((step) => step.total)).toEqual([12, 37, 42, 42, 63]);
     expect(result.nextState.stacks).toEqual({ burn: 2 });
   });
 
@@ -49,8 +49,8 @@ describe("resolveCast: reference casts", () => {
     const reordered: Loadout = [pierce, crackedStaff, null, null, null];
     const state = makeState({ channel: [num(5), unstable, num(3)] });
 
-    // 16, Fire +20 = 36, Pierce ×1.5 = 54, Staff +20 = 74
-    expect(resolveCast(reordered, state, fire).score).toBe(74);
+    // 16, Fire +25 = 41, Pierce ×1.5 = 61, Staff +20 = 81
+    expect(resolveCast(reordered, state, fire).score).toBe(81);
   });
 });
 
@@ -78,7 +78,7 @@ describe("resolveCast: rules", () => {
     const gaps: Loadout = [crackedStaff, null, null, pierce, null];
     const state = makeState({ channel: [num(5), unstable, num(3)] });
 
-    expect(resolveCast(gaps, state, fire).score).toBe(84);
+    expect(resolveCast(gaps, state, fire).score).toBe(91);
   });
 
   it("rounds down after every multiplication", () => {

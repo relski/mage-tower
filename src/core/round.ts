@@ -149,8 +149,8 @@ export function releaseCast(
 
   // a stage that goes on never starts a cast with nothing to draw: when the draw pile is
   // empty, the discard pile (including the cards just released) is shuffled back into it
-  if (status === "ready" && drawPile.length === 0 && discardPile.length > 0) {
-    const reshuffled = shuffle(discardPile, seed);
+  if (status === "ready" && drawPile.length < 5 && discardPile.length > 0) {
+    const reshuffled = shuffle([...drawPile, ...discardPile], seed);
 
     drawPile = reshuffled.cards;
     discardPile = [];

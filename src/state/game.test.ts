@@ -171,10 +171,10 @@ describe("applyDraw and applyRelease", () => {
       game = applyDraw(game);
     }
 
-    // power 15 × 3 = 45, Fire +20, Staff +20, Pierce ×1.5 = 127
+    // power 15 × 3 = 45, Fire +25, Staff +20, Pierce ×1.5 = 135
     expect(game.stage?.channel).toEqual([]);
     expect(game.stage?.castsRemaining).toBe(3);
-    expect(game.stage?.totalDamage).toBe(127);
+    expect(game.stage?.totalDamage).toBe(135);
     expect(game.log.some((line) => line.startsWith("Cast 1"))).toBe(true);
   });
 
@@ -676,8 +676,8 @@ describe("reordering the loadout", () => {
     for (let i = 0; i < 3; i++) {
       game = applyDraw(game);
     }
-    // 16, Fire +20 = 36, Pierce ×1.5 = 54, Staff +20 = 74
-    expect(applyRelease(game).stage?.totalDamage).toBe(74);
+    // 16, Fire +25 = 41, Pierce ×1.5 = 61, Staff +20 = 81
+    expect(applyRelease(game).stage?.totalDamage).toBe(81);
   });
 
   it("is blocked while the channel has cards", () => {
@@ -751,7 +751,7 @@ describe("a whole run", () => {
 });
 
 describe("the cast report for the UI replay", () => {
-  // power 8 × 2 = 16, Fire +20, Staff +20, Pierce ×1.5 = 84
+  // power 8 × 2 = 16, Fire +25, Staff +20, Pierce ×1.5 = 91
   const threeCards = [num(5), unstable, num(3)];
 
   it("a release records the trace, score, damage and the game just before it", () => {
@@ -761,11 +761,11 @@ describe("the cast report for the UI replay", () => {
 
     expect(report).not.toBe(null);
     expect(report?.castNumber).toBe(1);
-    expect(report?.score).toBe(84);
+    expect(report?.score).toBe(91);
     expect(report?.backfired).toBe(false);
-    expect(report?.trace.at(-1)?.total).toBe(84);
+    expect(report?.trace.at(-1)?.total).toBe(91);
     expect(report?.damageBefore).toBe(10);
-    expect(report?.damageAfter).toBe(94);
+    expect(report?.damageAfter).toBe(101);
     expect(report?.targetHp).toBe(released.stage?.targetHp);
 
     // the copy of the game still has the full channel, and no report of its own

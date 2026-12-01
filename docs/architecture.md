@@ -17,6 +17,7 @@ mage-tower/
 ├─ tsconfig.json
 ├─ vite.config.ts             base "./", so the build works from a subfolder
 ├─ .github/workflows/deploy.yml   tests, builds and deploys to GitHub Pages on every push to main
+├─ scripts/balance/           the balance simulator, outside src and not part of the build (bot.ts: a bot that plays whole runs; run.ts: the command line)
 └─ src/
    ├─ main.ts                 entry point, resumes a saved run and mounts the app
    ├─ style.css               styles for the text prototype
@@ -204,7 +205,7 @@ Notes:
 - `addUnstableTolerance` is a channel rule. `getChannelRules` reads it from the fixed element and loadout (only from effects with the `always` trigger), and scoring ignores it.
 - `core/run.ts` adds `RewardOption` and `ShopOffer`, and `state/game.ts` adds `Phase`, `PendingCard`, `CastReport` and `Game`.
 
-Example: Fire is `+20 damage`, then `+3 damage per burn stack`, then `add burn stack`, all expressed as data.
+Example: Fire is `+25 damage`, then `+5 damage per burn stack`, then `add burn stack`, all expressed as data.
 
 ## Casting flow
 
@@ -332,6 +333,10 @@ UI rules for this screen:
 ## Testing
 
 - Vitest, with `npm run test:run` for a single run.
+- **Balance simulator** (`scripts/balance/`): a bot plays whole runs with the real game code, and `npm run balance` prints how the elements, enemies and bosses hold up. It lives outside `src/` and is not in `tsconfig.json`'s `include`, so it is not part of `npm run build`, the tests or the deploy. It runs with `npx --yes tsx` (nothing to install), and the same seeds always give the same numbers until the game changes.
+  - `bot.ts` has the bot: a play style (draw 2, 3, 4 or 5 cards before releasing, or "smart", which draws while one more card raises the average score), reward and shop choices by how much damage each option adds in a made-up 4-cast stage, and loadout ordering by the score of typical channels. It calls the game's own functions (`applyDraw`, `applyRelease`, `applyBuy`, ...) and the core functions, so it follows the real rules.
+  - `run.ts` has the modes: `seed` (one seed, 5 play styles per element, the default), `sample --seeds N` (many seeds: stages cleared, a funnel, who ends the runs, boss deaths by rule), `mobs --seeds N` (how often each mob is beaten at the start, per element), and `all`. `--seed N` sets the seed and `--cap N` stops a run after N stages cleared.
+  - The bot is a mediocre player, so compare elements, enemies and tuning changes with each other. A changed card, enemy or tuning number is picked up automatically, because the bot imports the data files.
 - Tests sit next to the code they cover (`*.test.ts`), including a few UI tests (the enemy art lookup, the shop's round progress and the cast timeline). `core/test-helpers.ts` has `makeState` (a stage state with sensible defaults), `num` and `unstable` for building channels.
 - Card tests use fixed seeds found by searching for one whose first roll hits or misses a chance, so lucky effects are tested deterministically.
 - The reference casts below are the anchor tests for the scoring engine.

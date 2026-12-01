@@ -48,7 +48,7 @@ export function tabSection(game: Game, stage: StageState, ui: UiState): string {
     return `
         <button class="tab" role="tab" id="tab-${tab.name}" data-action="tab" data-tab="${tab.name}"
           aria-selected="${selected}" aria-controls="tab-body" aria-label="${tab.label}" title="${tab.label}">
-          ${icon(tab.icon)}
+          ${icon(tab.icon)} ${tab.label}
         </button>`;
   }).join("");
 

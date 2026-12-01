@@ -31,8 +31,8 @@ describe("slotsInEffectOrder", () => {
 });
 
 describe("resolveCast: boss rules", () => {
-  it("scores the reference cast as 84 without a rule", () => {
-    expect(cast(null).score).toBe(84);
+  it("scores the reference cast as 91 without a rule", () => {
+    expect(cast(null).score).toBe(91);
   });
 
   it("silenceElement: the element does not trigger and gains no stack", () => {
@@ -49,30 +49,30 @@ describe("resolveCast: boss rules", () => {
     const first = cast({ kind: "sealedSlot", slot: 0 });
     const second = cast({ kind: "sealedSlot", slot: 1 });
 
-    // Staff sealed: 16, Fire +20 = 36, Staff is sealed, Pierce ×1.5 = 54
-    expect(first.score).toBe(54);
-    expect(first.trace.map((step) => step.total)).toEqual([16, 36, 36, 36, 54]);
+    // Staff sealed: 16, Fire +25 = 41, Staff is sealed, Pierce ×1.5 = 61
+    expect(first.score).toBe(61);
+    expect(first.trace.map((step) => step.total)).toEqual([16, 41, 41, 41, 61]);
     expect(first.trace[3]).toEqual({
       source: crackedStaff.name,
       description: "is sealed",
-      total: 36,
+      total: 41,
     });
-    // Pierce sealed: 16, Fire +20, Staff +20 = 56
-    expect(second.score).toBe(56);
+    // Pierce sealed: 16, Fire +25, Staff +20 = 61
+    expect(second.score).toBe(61);
   });
 
   it("sealedSlot: sealing an empty slot changes nothing", () => {
-    expect(cast({ kind: "sealedSlot", slot: 4 }).score).toBe(84);
+    expect(cast({ kind: "sealedSlot", slot: 4 }).score).toBe(91);
   });
 
   it("armor: takes damage off the cast after every card, and shows it in the trace", () => {
     const result = cast({ kind: "armor", value: 20 });
 
-    expect(result.score).toBe(64);
+    expect(result.score).toBe(71);
     expect(result.trace.at(-1)).toEqual({
       source: "Boss rule",
       description: "armor takes 20",
-      total: 64,
+      total: 71,
     });
   });
 
@@ -80,7 +80,7 @@ describe("resolveCast: boss rules", () => {
     const result = cast({ kind: "armor", value: 1000 });
 
     expect(result.score).toBe(0);
-    expect(result.trace.at(-1)?.description).toBe("armor takes 84");
+    expect(result.trace.at(-1)?.description).toBe("armor takes 91");
   });
 
   it("armor: does not touch a backfire, which already scores 0", () => {
@@ -94,11 +94,11 @@ describe("resolveCast: boss rules", () => {
   it("halfFirstCast: halves only the first cast, rounding down", () => {
     const first = cast({ kind: "halfFirstCast" });
 
-    expect(first.score).toBe(42);
+    expect(first.score).toBe(45);
     expect(first.trace.at(-1)).toEqual({
       source: "Boss rule",
       description: "first cast is halved",
-      total: 42,
+      total: 45,
     });
     expect(cast({ kind: "halfFirstCast" }, { castNumber: 2 }).score).toBe(
       cast(null, { castNumber: 2 }).score,
@@ -113,7 +113,7 @@ describe("resolveCast: boss rules", () => {
     ];
 
     for (const rule of rules) {
-      expect(cast(rule).score).toBe(84);
+      expect(cast(rule).score).toBe(91);
     }
   });
 });
@@ -125,13 +125,13 @@ describe("releaseCast: boss rules", () => {
   it("regeneration: heals after a cast that does not end the stage", () => {
     const result = release({ kind: "regeneration", heal: 30 });
 
-    expect(result.score).toBe(84);
-    expect(result.nextState.totalDamage).toBe(54);
+    expect(result.score).toBe(91);
+    expect(result.nextState.totalDamage).toBe(61);
     expect(result.nextState.status).toBe("ready");
     expect(result.trace.at(-1)).toEqual({
       source: "Boss rule",
       description: "heals 30 HP",
-      total: 84,
+      total: 91,
     });
   });
 
@@ -140,10 +140,10 @@ describe("releaseCast: boss rules", () => {
   });
 
   it("regeneration: does not heal a cast that clears the stage", () => {
-    const result = release({ kind: "regeneration", heal: 30 }, { targetHp: 84 });
+    const result = release({ kind: "regeneration", heal: 30 }, { targetHp: 91 });
 
     expect(result.nextState.status).toBe("cleared");
-    expect(result.nextState.totalDamage).toBe(84);
+    expect(result.nextState.totalDamage).toBe(91);
     expect(result.trace.some((step) => step.description.includes("heals"))).toBe(false);
   });
 
