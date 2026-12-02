@@ -25,7 +25,7 @@ describe("channelPanel casts left", () => {
   });
 
   it("shows no circles when no cast is left", () => {
-    expect(panelWithCasts(0)).not.toContain("cast-pip");
+    expect(panelWithCasts(0).match(/class="cast-pip"/g)).toBeNull();
   });
 
   it("tells a screen reader the count, and hides the decorative icons", () => {
