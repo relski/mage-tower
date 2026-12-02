@@ -5,7 +5,7 @@
 
 :root {
   color-scheme: light dark;
-  font: 16px/1.45 var(--mono);
+  font: 16px/1.45 var(--sans);
   color: var(--text);
   background: var(--bg);
 }
@@ -27,7 +27,9 @@ body {
 
 h1 {
   margin: 0;
-  font-size: var(--font-title);
+  font-size: var(--font-display);
+  text-align: center;
+  font-family: 'Times New Roman', Times, serif;
 }
 
 h2 {
@@ -45,6 +47,11 @@ p {
 .muted {
   color: var(--muted);
   font-size: var(--font-sm);
+}
+
+.seed-info {
+  padding-bottom: 10px;
+  text-align: center;
 }
 
 .panel {
@@ -161,7 +168,7 @@ button {
   min-height: 48px;
   font: inherit;
   font-weight: bold;
-  color: var(--bg);
+  color: var(--text);
   background: var(--accent);
   border: 0;
   border-radius: var(--radius);

@@ -1,6 +1,6 @@
 # Mage Tower: Prototype Project Document
 
-Working title. Browser game, TypeScript, mobile-first. Draft v0.9, November 29, 2026.
+Working title. Browser game, TypeScript, mobile-first. Draft v0.10, December 2, 2026.
 
 Version history:
 
@@ -31,7 +31,19 @@ Version history:
   - The shop shows a round progress row (Enemy 1, Enemy 2, Boss) above the Next stage button. The Goblin Scout, Stone Golem and Tower Warden have real art; the other enemies use a generic face until theirs is added.
   - The pick screen shows the four elements in one row with bigger icons. Tapping one shows its description under the row, and a Choose button starts the run. A popup then shows the starting loadout (the element, the random item and the random modifier), so the player sees cards like Glass Cannon before the first draw. The popup also shows the seed and has a Re-roll button beside Start, which starts a new seed with the same element (so a new loadout and first enemy).
   - The free third slot is gone: the loadout starts with two unlocked slots (the random item and modifier), and slots 3, 4 and 5 are unlocked in the shop for 25, 40 and 55 gold. Both starting slots are full, so every card reward replaces a card until slot 3 is bought.
-  - The element no longer sits between slots 1 and 2. It triggers first, before all the loadout cards, which then trigger from slot 1 to slot 5. Cast 1 and cast 2 still score 84 and 52, and the order test (Pierce in slot 1, Cracked Staff in slot 2) now scores 74.
+  - The element no longer sits between slots 1 and 2. It triggers first, before all the loadout cards, which then trigger from slot 1 to slot 5. Cast 1 and cast 2 still score 84 and 52, and the order test (Pierce in slot 1, Cracked Staff in slot 2) now scores 74. (These three numbers were later replaced; see v0.10.)
+- v0.10 is a balance pass, and brings the document in line with the code:
+  - Element numbers changed: Ice now freezes every 2nd cast for ×3 (was every 3rd) and keeps its +15 damage, Lightning gives +24 damage (was +17) and its ×2 chance is 30% (was 25%), Earth gives +25 damage (was +24), and Fire's burn bonus is +8 per stack (was +5). Lightning's Unstable bonus stays +15.
+  - Crystal Gargoyle is now a longer fight: 260–300 HP, 20–30 HP added per round and 5 casts (was 280–320, 30–40 and 4 casts). Its half-value-above-5 rule is unchanged.
+  - The reference casts are now 91, 67 and 81 (see Reference casts). Earlier versions listed 84, 52 and 74, which no longer matched Fire's numbers.
+  - The draw pile is reshuffled whenever a cast leaves fewer than 5 cards in it (the most a channel can draw), not only when it is empty. Earlier versions said "empty".
+  - All twenty enemies (twelve mobs and eight bosses) have art, so the generic face is only a fallback for an unknown name.
+  - Bosses get 5 casts instead of 4 (HP unchanged), and the Shadow Wisp gets 5 casts instead of 4 (HP unchanged).
+  - The Loadout tab shows the chosen element again, on top: a tinted card with its icon, name and description, above the slots. It is not a slot (no number, not tappable), and it also appears in the loadout on the reward and shop screens. The starting loadout popup no longer labels it "your element"; it is the first card in the list, in the element's color.
+  - The casts left show as a row of magic circles in the channel panel, one per cast, and a released cast takes one away (they were a number). A screen reader is told the count.
+  - The multiplier value in the channel panel pops (grows to about 1.6 times its size and shrinks back, in about a third of a second) each time it changes, which is every drawn card except one that a multiplier cap leaves unchanged. It does not pop again when the screen is only redrawn, and it is off for players who prefer reduced motion.
+  - The shop's round progress row became a "Tower progression" panel with a title, four steps (Enemy 1, Enemy 2, Boss, Next Round) as icons (check, crown, lock or open lock) and a horizontal bar that fills as stages are cleared.
+  - The Risks section uses a balance simulator run made after all of these changes (`npm run balance`, 60 seeds, 1,200 games with the mediocre bot).
 
 ## 1. Pitch
 
@@ -87,14 +99,14 @@ A round has two mob stages and then the boss. Each mob stage picks a random mob 
 | Bog Slime (long fight) | 340–380 | 30–40 | 6 | none |
 | Stone Golem | 280–320 | 30–40 | 4 | none |
 | Shield Knight | 280–320 | 30–40 | 4 | multiplier cap ×2.5 |
-| Crystal Gargoyle | 280–320 | 30–40 | 4 | half value above 5 |
+| Crystal Gargoyle | 260–300 | 20–30 | 5 | half value above 5 |
 | Skeleton Guard | 250–290 | 25–35 | 4 | none |
 | Cave Spider (weak fight) | 200–240 | 20–30 | 4 | none |
 | Cinder Imp (short fight) | 190–220 | 15–25 | 3 | none |
 | Ghoul Crawler (long fight) | 290–330 | 30–40 | 5 | none |
 | Rusted Knight (tank) | 320–360 | 35–45 | 4 | none |
-| Shadow Wisp | 260–300 | 30–40 | 4 | half value above 6 |
-| Any boss (8 of them, see Boss rules) | 450–550 | 50–75 | 4 | one seeded random boss rule |
+| Shadow Wisp | 260–300 | 30–40 | 5 | half value above 6 |
+| Any boss (8 of them, see Boss rules) | 450–550 | 50–75 | 5 | one seeded random boss rule |
 
 HP is rolled when each stage starts. Each later round adds a new seeded random increase from that enemy's growth range. Dealing damage equal to the enemy's HP before running out of casts clears the stage; running out of casts ends the run. Clearing the boss opens a shop; leaving it starts the next round at stage 1. HP ranges and growth values are placeholders to tune with playtests.
 
@@ -120,7 +132,7 @@ Details:
 - The draw pile **persists across casts within a stage**. Unstable cards drawn safely move to the discard pile, so later casts are safer. Remembering what is left matters.
 - An Unstable card counts as a drawn card for the multiplier. The first one is a free multiplier step with no power. The second is the danger.
 - A backfire costs only the cast. There is no other penalty for now.
-- If the draw pile runs out in the middle of a cast, the player cannot draw and has to release. When a cast ends with the draw pile empty and the stage still going, the discard pile (including the cards just released) is shuffled into a new draw pile, so a cast never starts with nothing to draw. Cards drawn safely, including Unstable ones, therefore come back after a full pass through the deck.
+- If the draw pile runs out in the middle of a cast, the player cannot draw and has to release. When a cast ends with fewer than 5 cards in the draw pile (the most a channel can draw) and the stage still going, the discard pile (including the cards just released) is shuffled together with the remaining draw pile into a new draw pile, so a cast never starts without enough cards to draw. Cards drawn safely, including Unstable ones, therefore come back before the deck is fully used up.
 
 Illustrative backfire odds for a fresh 20-card deck with 6 Unstable (calculated by hand, and they change as the deck changes):
 
@@ -155,10 +167,10 @@ Scores are whole numbers: the total is rounded down after every multiplication. 
 
 | Element | Identity | Numbers |
 | --- | --- | --- |
-| Fire | **Burn:** each cast adds a burn stack, and later casts gain bonus damage per stack | +25 damage, +5 per stack |
-| Ice | **Rhythm:** every 3rd cast is frozen and scores a large multiplier | +15 damage, 3rd cast ×3 |
-| Lightning | **Surge:** a chance to trigger a bonus, plus a bonus when the channel has an Unstable card | +17 damage, 25% chance of ×2, +15 damage with an Unstable card |
-| Earth | **Reserves:** the channel tolerates one more Unstable card, so backfire happens on the 3rd instead of the 2nd | +24 damage, tolerance +1 |
+| Fire | **Burn:** each cast adds a burn stack, and later casts gain bonus damage per stack | +25 damage, +8 per stack |
+| Ice | **Rhythm:** every 2nd cast is frozen and scores a large multiplier | +15 damage, 2nd cast ×3 |
+| Lightning | **Surge:** a chance to trigger a bonus, plus a bonus when the channel has an Unstable card | +24 damage, 30% chance of ×2, +15 damage with an Unstable card |
+| Earth | **Reserves:** the channel tolerates one more Unstable card, so backfire happens on the 3rd instead of the 2nd | +25 damage, tolerance +1 |
 
 All numbers are placeholders and live in data files.
 
@@ -200,7 +212,7 @@ All numbers are placeholders and live in data files.
 
 ### Boss rules
 
-When the boss stage starts, the seeded RNG picks a boss from the boss pool and, separately, one rule from the boss rule pool, so any boss can come with any rule. The rule is fixed for that stage and repeats when replaying the same seed, and it shows in the Enemy tab. For now the eight bosses (Tower Warden, Hollow Archmage, Brass Sentinel, Hexweaver, Briar Troll, Slumbering Titan, Ice Golem and Sigil Keeper) share the same numbers: 450–550 HP and 4 casts. The rule pool has ten rules:
+When the boss stage starts, the seeded RNG picks a boss from the boss pool and, separately, one rule from the boss rule pool, so any boss can come with any rule. The rule is fixed for that stage and repeats when replaying the same seed, and it shows in the Enemy tab. For now the eight bosses (Tower Warden, Hollow Archmage, Brass Sentinel, Hexweaver, Briar Troll, Slumbering Titan, Ice Golem and Sigil Keeper) share the same numbers: 450–550 HP and 5 casts. The rule pool has ten rules:
 
 - **Multiplier cap:** the channel multiplier cannot go above ×2.
 - **Unstable limit change:** the channel backfires one Unstable card sooner.
@@ -239,10 +251,10 @@ Any modifier or item in an unlocked loadout slot can be sold in the shop for 5 g
 
 ### Reference casts (test cases)
 
-Effect order: fixed Fire (+25 damage, +5 per burn stack, then gain a burn stack), then Cracked Staff (+20 damage on the first cast of a stage) in slot 1, then Pierce (×1.5) in slot 2.
+Effect order: fixed Fire (+25 damage, +8 per burn stack, then gain a burn stack), then Cracked Staff (+20 damage on the first cast of a stage) in slot 1, then Pierce (×1.5) in slot 2.
 
 - **Cast 1:** draw 5, Unstable, 3, then release. Power is 8, three cards gives ×2, so 16. Fire +25 = 41, Staff +20 = 61, Pierce ×1.5 = **91**.
-- **Cast 2** (1 burn stack): draw 4, 4, then release. Power is 8, two cards gives ×1.5, so 12. Fire +20 +3 = 35. Staff is inactive. Pierce ×1.5 rounds down to **52**.
+- **Cast 2** (1 burn stack): draw 4, 4, then release. Power is 8, two cards gives ×1.5, so 12. Fire +25 = 37, then +8 for the burn stack = 45. Staff is inactive. Pierce ×1.5 rounds down to **67**.
 - **Order test:** put Pierce in slot 1 and Cracked Staff in slot 2. The fixed Fire still triggers first: 16 + 25 = 41, Pierce ×1.5 = 61, Staff +20 = **81**.
 - **Backfire test:** draw Unstable, then Unstable. The cast scores **0**.
 
@@ -280,8 +292,8 @@ The stage screen is built for a portrait phone and must fit on one screen withou
 - **Tab section:** three tabs with icons over one content area that takes the remaining height:
   - *Combat log:* the newest 30 lines of the log, newest at the bottom.
   - *Enemy view:* the enemy image, its name, the round and stage, the HP meter with numbers, and the stage's rule when it has one.
-  - *Loadout:* the unlocked slots in effect order, then the locked slots as one row. The element is not listed here, it is in the player panel. Tapping two slots swaps them. Every loadout card shows a small Modifier or Item badge (also on the reward and shop options).
-- **Channel panel:** the draw pile and discard pile counts (with the Unstable cards left in the pile) at the top, the casts left, the five card slots with the drawn cards, and the power and Unstable count.
+  - *Loadout:* the element on top (a card with its icon, name and description, not a slot and not tappable), then the unlocked slots in effect order, then the locked slots as one row. Tapping two slots swaps them. Every loadout card shows a small Modifier or Item badge (also on the reward and shop options).
+- **Channel panel:** the draw pile and discard pile counts (with the Unstable cards left in the pile) at the top, the casts left as a row of magic circles (one per cast, and every released cast takes one away), the five card slots with the drawn cards, and the power and Unstable count.
 - **Draw and Release buttons** at the bottom.
 
 The Enemy tab is the default. After every action (a draw or a release) and when a stage starts, the view returns to the Enemy tab, so the enemy's HP is the first thing visible. Swapping loadout slots does not reset the tab, since a swap takes two taps there. The selected tab is not saved.
@@ -296,7 +308,7 @@ The pick, reward, shop and lost screens use the same one-screen layout, with no 
 
 - **Pick:** the four elements in one row, each a big icon over its name in the element's color. Tapping one selects it and shows its description under the row, and a Choose button pinned at the bottom starts the run. A popup then shows the starting loadout (the element, then the item and the modifier in the order they trigger), the run's seed, and two buttons: Start, and Re-roll, which starts a new seed with the same element.
 - **Reward:** the player panel (so gold is in view), the reward options, and the loadout. Skip for gold is pinned at the bottom. Choosing a modifier or item opens a Yes or No popup showing the card, and Yes puts it in the first empty unlocked slot. Only when every unlocked slot is full is the card held, with only the loadout left and the held card shown above the slots, so the player picks the slot to replace.
-- **Shop:** the player panel and three tabs (Buy, Sell, Loadout), with Next stage (or Begin Round) pinned at the bottom. A round progress row (Enemy 1, Enemy 2, Boss, each marked done, next or upcoming) sits above that button. Buying a card opens the Loadout tab to place it, and the shop goes back to Buy afterwards.
+- **Shop:** the player panel and three tabs (Buy, Sell, Loadout), with Next stage (or Begin Round) pinned at the bottom. A "Tower progression" panel (the round number, then Enemy 1, Enemy 2, Boss and Next Round as icons on a horizontal bar, each marked done, next or upcoming) sits above that button. A cleared step shows a check, the boss a crown, and the next round a lock that opens when the boss is beaten, and a green bar fills up to the last cleared step. Buying a card opens the Loadout tab to place it, and the shop goes back to Buy afterwards.
 - **Lost:** the stage screen with a panel saying where the run ended, and New game in place of Draw and Release.
 
 ## 5. Technical approach
@@ -336,13 +348,13 @@ The pick, reward, shop and lost screens use the same one-screen layout, with no 
 - **Tuning the gamble:** with too few Unstable cards or generous multipliers, drawing more is always right. With too many, it is never right. Simulations of the starting deck show the best stopping point is around 3 to 4 cards.
 - **Luck against skill:** a bad draw can fail a stage. Deck-building and tolerance effects need to give the player real control over the odds, or it will feel unfair.
 - **Loadout order may feel minor** next to the channel decision. Playtests should check that rearranging still matters.
-- **Balance:** multiplicative stacking can run away quickly, so stage HP must be tuned alongside card power. A simulation of every element, modifier and item combination (best fixed stopping strategy) gave average clear rates of about 78%, 60% and 46% for the three stages.
-- **Earth against the boss:** Earth is the strongest element on normal stages but is weakest against the ×2 multiplier cap, because its power comes from drawing deep. Random boss rules may change this matchup and should be playtested.
-- **Element first:** the element now triggers before the loadout cards. Fire's, Lightning's and Earth's flat damage is multiplied by the loadout's multipliers (stronger than before), while Ice's ×3 on every third cast multiplies only the channel and Ice's own +15, since the loadout's flat bonuses come after it (weaker than before). The first run of the balance simulator (`npm run balance`) used the new order and found Fire the weakest element and Earth the strongest.
-- **Boss rule strength:** the ten rules are not equally hard, and every boss has the same HP. Silenced element may hit Fire and Lightning far harder than Earth, and Regeneration punishes slow builds. In the first run of the balance simulator no rule stood out as extreme: Unstable limit −1 caused the most boss deaths (16%) and half value above 5 the fewest (6%).
+- **Balance:** multiplicative stacking can run away quickly, so stage HP must be tuned alongside card power. A simulation of every element, modifier and item combination (best fixed stopping strategy) gave average clear rates of about 78%, 60% and 46% for the three stages. That figure comes from an earlier simulation and has not been repeated since v0.10; the simulator figures in the bullets below are from the v0.10 run.
+- **Earth against the boss:** Earth was expected to be weakest against the ×2 multiplier cap, because its power comes from drawing deep. In the v0.10 simulator run the multiplier cap caused only 5% of boss deaths, tied for the lowest of the ten rules, and Earth was among the strongest elements (5.51 stages cleared on average over all play styles, level with Fire at 5.49, and 9.20 with the smart style), so the bot does not show the worry. A person who draws deeper than the bot may still feel it, so it should be playtested.
+- **Element first:** the element now triggers before the loadout cards. Fire's, Lightning's and Earth's flat damage is multiplied by the loadout's multipliers (stronger than before), while Ice's ×3 on every second cast multiplies only the channel and Ice's own +15, since the loadout's flat bonuses come after it (weaker than before). The v0.10 run of the balance simulator (`npm run balance`, 1,200 games) shows the elements close together over all play styles: Earth 5.51 stages cleared on average, Fire 5.49, Ice 5.20 and Lightning 4.59. With the smart style Fire leads (10.50), ahead of Earth (9.20), Lightning (7.85) and Ice (7.73). The last balance changes helped: Ice's change to +15 damage and ×3 on every 2nd cast lifted it from 3.61 to 5.20 over all styles, Fire's +8 burn bonus from 4.32 to 5.49, and Lightning's +24 damage from 3.76 to 4.59. Starting strength is Ice 358, Lightning 339, Fire 309 and Earth 308. Lightning is still last over all styles, by about 0.6 to 0.9 stages, which is near the margin of error (±0.6 to 0.7).
+- **Boss rule strength:** the ten rules are not equally hard, and every boss has the same HP. Silenced element may hit Fire and Lightning far harder than Earth, and Regeneration punishes slow builds. In the v0.10 simulator run Unstable limit −1 caused the most boss deaths (20%), then Silenced element (18%), Sealed slot (12%), Armor (11%) and Regeneration (10%), and Multiplier cap and Half first cast the fewest (5% each). No rule is an extreme outlier, though Unstable limit −1 and Silenced element together cause 38% of boss deaths. Bosses differ by luck although they share the same numbers: Hexweaver, Briar Troll and Ice Golem (8% of all runs each) end the most runs and Tower Warden (5%) the fewest. No mob ends more than 4% of runs.
 - **No free third slot:** with only two slots, every early reward and purchase replaces a card until slot 3 is bought for 25 gold, which competes with a 20-gold card. This could slow the early game too much, and needs playtesting. In a 30-seed what-if of the balance simulator, bringing the third slot back raised the chance of beating the first boss from 12% to 25%.
-- **Overall difficulty:** the first run of the balance simulator (3,000 games with a mediocre bot) beat the first boss in only 12% of the Fire runs that reached it and 30% to 37% of the others, and its runs ended with only 2.1 to 2.6 loadout cards. A person plays better than the bot, but the early game is probably too hard and growth too slow, and Fire is clearly the weakest element.
-- **Run economy:** gold is about 25 per stage and a card costs 20, which allows roughly one purchase per shop. A simple bot that always releases after 3 cards wins only a few percent of runs, so difficulty and growth need a human playtest.
+- **Overall difficulty:** in the v0.10 simulator run (1,200 games with a mediocre bot) the mobs are easy and the first boss is the hardest point. At the starting loadout the bot beats every mob 93% to 100% of the time (Skeleton Guard and Rusted Knight are the hardest at 97% on average). 76% to 81% of runs reach the first boss, and 43% to 48% of those beat it (59% to 72% with the smart play style, with Earth the best and Ice and Lightning the worst at 59%). Runs end with 3.3 to 3.6 loadout cards. A person plays better than the bot, so the difficulty now looks reasonable for a first prototype, and the four elements are close enough to playtest as they are. The mobs are now very easy (97% to 100% on average), so they could take more HP.
+- **Run economy:** gold is about 25 per stage and a card costs 20, which allows roughly one purchase per shop. In the v0.10 simulator run the smart bot ended its runs with 32 to 52 gold unspent, so gold may not be the limit on growth. A simple bot that always releases after 3 cards wins only a few percent of runs, so difficulty and growth need a human playtest.
 - **Text prototype limits:** a text UI can hide feel problems that animation would fix, and the reverse.
 
 ## 9. Decisions and rejected ideas
@@ -360,11 +372,11 @@ The pick, reward, shop and lost screens use the same one-screen layout, with no 
 - **Locked slots:** slots 3, 4 and 5 start locked and are unlocked with gold (25, 40, then 55). The free third slot was removed, so the starting loadout is only the random item and modifier.
 - **Re-roll at the start:** the starting loadout popup has a Re-roll button that starts a new run with a fresh seed and the same element, so the item, modifier and first enemy are rolled again. The seed shown in the popup changes, so the run it ends up with can still be repeated. It only works before the first draw, and it is unlimited and free for now; a limit or a cost can come later if players use it to fish for the best start.
 - **Reordering:** modifier and item slots can be swapped on the stage, reward and shop screens, but only while the channel is empty. The chosen element remains fixed outside the loadout.
-- **Element trigger order:** the fixed element triggers first, before the loadout cards, so it never sits between two slots. Its flat damage is added before the loadout's multipliers, so the multipliers amplify it, and the reference casts (84 and 52) did not change. Triggering it last was the alternative: the loadout's multipliers would not touch the element's damage, and Ice's ×3 on every third cast would multiply the whole total.
+- **Element trigger order:** the fixed element triggers first, before the loadout cards, so it never sits between two slots. Its flat damage is added before the loadout's multipliers, so the multipliers amplify it, and the reference casts did not change. Triggering it last was the alternative: the loadout's multipliers would not touch the element's damage, and Ice's ×3 on every third cast would multiply the whole total.
 - **Random boss and rule:** the boss of each round is picked at random from the boss pool, and its rule from the rule pool, both with the seeded RNG when the boss stage starts. The rule is not tied to a boss, so every boss can come with any of the ten rules, and the bosses share the same numbers for now. The pools and the balance need playtesting.
 - **Round progression:** defeating the boss opens a shop; leaving it starts another round. Each stage rolls its base HP and per-round growth from configured ranges, using the seeded RNG.
-- **Random enemies:** every mob stage of a round picks a random mob from one shared pool, using the seeded RNG each time the stage starts (the HP is rolled after it), and never the mob just fought. The last stage is the boss. The same seed repeats the same run. Mobs differ in HP, casts and, for three of them, a mild fixed rule (the multiplier cap or half value above a threshold), so a short fight favors burst builds and a long one favors slow builds. The mix means a round can be easy or hard by luck. The boss is picked from the boss pool the same way, and it can be the same boss as in the last round. All numbers are placeholders and the new mobs and bosses have not been through the balance simulation.
-- **Draw pile reshuffle:** when a cast leaves the draw pile empty and the stage goes on, the discard pile is shuffled into it (seeded). Chosen over failing the stage or blocking the player, since small decks are a normal result of removing cards.
+- **Random enemies:** every mob stage of a round picks a random mob from one shared pool, using the seeded RNG each time the stage starts (the HP is rolled after it), and never the mob just fought. The last stage is the boss. The same seed repeats the same run. Mobs differ in HP, casts and, for three of them, a mild fixed rule (the multiplier cap or half value above a threshold), so a short fight favors burst builds and a long one favors slow builds. The mix means a round can be easy or hard by luck. The boss is picked from the boss pool the same way, and it can be the same boss as in the last round. All numbers are placeholders and have been through the balance simulator (see Risks).
+- **Draw pile reshuffle:** when a cast leaves fewer than 5 cards in the draw pile and the stage goes on, the discard pile is shuffled into it (seeded). Chosen over failing the stage or blocking the player, since small decks are a normal result of removing cards.
 - **Boss gold:** the boss pays the same gold as other stages, so gold earned in the boss fight can be spent in the shop that follows.
 - **Saving:** the whole game state is saved to localStorage after every action while a run is in progress, and the run is deleted when it is lost or abandoned. Cards are saved by id, and the saved seed and piles keep draws identical after a reload, so reloading cannot be used to reroll a draw. Only the current run is saved; meta-progression stays out of scope.
 - **Stage screen layout:** one portrait screen with a one-row player panel (element, gold), a tab section (combat log, enemy view, loadout), the channel panel (pile, discard, casts) and the Draw and Release buttons. The loadout is behind a tab, not always on screen, because five slots with descriptions were what made the screen too long for a phone. The Enemy tab is the default and the view returns to it after every draw or release.
@@ -372,7 +384,7 @@ The pick, reward, shop and lost screens use the same one-screen layout, with no 
 ## 10. Open questions
 
 - How do rounds map to tower floors, if at all?
-- How strict should the cast limit be (4 casts, or more with scaling)?
-- Should Earth have a different identity, or the boss a different rule, so Earth is not so weak against the boss?
+- How strict should the cast limit be (4 or 5 casts, or more with scaling)?
+- Does Earth's strength in the simulator hold up in human playtests, or should the boss rule pool change?
 - Is the run economy right (gold per stage, prices, number of purchases)?
 - Does the combat log tab need an unread indicator while the Enemy tab is showing?

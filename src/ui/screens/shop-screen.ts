@@ -32,21 +32,68 @@ export function isShopTab(value: unknown): value is ShopTab {
   return TABS.some((tab) => tab.name === value);
 }
 
+type StepStatus = "complete" | "next" | "upcoming";
+
+// the icon of a step: a check once it is cleared, otherwise the boss's crown, the next round's
+// lock (open once the boss is beaten), or an enemy for the mob stages
+function stepIcon(index: number, status: StepStatus): IconName {
+  if (status === "complete") {
+    return "check";
+  }
+
+  if (index === BOSS_STAGE_INDEX) {
+    return "crown";
+  }
+
+  if (index === STAGES_PER_ROUND) {
+    return status === "next" ? "unlock" : "lock";
+  }
+
+  return "enemy";
+}
+
+// The tower progression: a titled panel with the stages of this round and then the next round,
+// as icons on a horizontal bar. The bar is filled up to the last stage that is cleared
+// (--fill is the share of the bar from the first icon to the last icon).
 function roundProgress(game: Game, startsNextRound: boolean): string {
-  const steps = Array.from({ length: STAGES_PER_ROUND }, (_, index) => {
-    const complete = startsNextRound || index <= game.stageIndex;
-    const next = !startsNextRound && index === game.stageIndex + 1;
-    const status = complete ? "complete" : next ? "next" : "upcoming";
+  const stepCount = STAGES_PER_ROUND + 1; // the stages, then the next round
 
-    return `
-      <li class="round-progress-step is-${status}"${next ? ` aria-current="step"` : ""}>
-        <span class="round-progress-dot" aria-hidden="true"></span>
-        <span>${stageLabel(index)}</span>
-        <span class="sr-only">${status === "next" ? "Next stage" : status}</span>
+  const statuses: StepStatus[] = Array.from({ length: stepCount }, (_, index) => {
+    if (index === STAGES_PER_ROUND) {
+      return startsNextRound ? "next" : "upcoming";
+    }
+
+    if (startsNextRound || index <= game.stageIndex) {
+      return "complete";
+    }
+
+    return index === game.stageIndex + 1 ? "next" : "upcoming";
+  });
+
+  const completeCount = statuses.filter((status) => status === "complete").length;
+  const fill = Math.max(0, completeCount - 1) / (stepCount - 1);
+
+  const steps = statuses
+    .map((status, index) => {
+      const label = index === STAGES_PER_ROUND ? "Next Round" : stageLabel(index);
+
+      return `
+      <li class="tower-step is-${status}"${status === "next" ? ` aria-current="step"` : ""}>
+        <span class="tower-node" aria-hidden="true">${icon(stepIcon(index, status))}</span>
+        <span class="tower-label">${label}</span>
+        <span class="sr-only">${status === "next" ? "Next" : status}</span>
       </li>`;
-  }).join("");
+    })
+    .join("");
 
-  return `<ol class="round-progress" aria-label="Round ${game.roundNumber} stages">${steps}</ol>`;
+  return `
+    <section class="panel tower-progress-panel" aria-labelledby="tower-progress-title">
+      <div class="tower-head">
+        <h2 id="tower-progress-title">Tower progression</h2>
+        <span class="muted">Round ${game.roundNumber}</span>
+      </div>
+      <ol class="tower-progress" style="--steps: ${stepCount}; --fill: ${fill.toFixed(3)}">${steps}</ol>
+    </section>`;
 }
 
 function buyTab(game: Game, startsNextRound: boolean): string {

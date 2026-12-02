@@ -15,7 +15,7 @@ export const DEFAULT_TAB: TabName = "enemy";
 
 // in the order the tabs appear
 const TABS: readonly { name: TabName, label: string, icon: IconName }[] = [
-  { name: "log", label: "Combat log", icon: "log" },
+  { name: "log", label: "Combat Log", icon: "log" },
   { name: "enemy", label: "Enemy", icon: "enemy" },
   { name: "loadout", label: "Loadout", icon: "loadout" },
 ];

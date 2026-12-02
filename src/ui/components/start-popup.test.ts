@@ -13,9 +13,17 @@ describe("startingLoadoutPopup", () => {
     const html = startingLoadoutPopup(game);
 
     // the element first, then slot 1, then slot 2
-    expect(html.indexOf("your element")).toBeGreaterThan(-1);
-    expect(html.indexOf("your element")).toBeLessThan(html.indexOf("[1] "));
+    const elementAt = html.indexOf('data-element="earth"');
+
+    expect(elementAt).toBeGreaterThan(-1);
+    expect(elementAt).toBeLessThan(html.indexOf("[1] "));
     expect(html.indexOf("[1] ")).toBeLessThan(html.indexOf("[2] "));
+  });
+
+  it("does not label the element as 'your element'", () => {
+    const html = startingLoadoutPopup(applyPick(createGame(123), "fire"));
+
+    expect(html).not.toContain("your element");
   });
 
   it("shows the name and the description of every card, so a risky card is not a surprise", () => {

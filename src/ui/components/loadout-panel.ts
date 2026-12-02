@@ -1,5 +1,6 @@
 import type { Game } from "../../state/game";
 import { escapeHtml } from "../html";
+import { elementIcon } from "../icons";
 import { typeBadge } from "./card-type";
 
 type LoadoutOptions = {
@@ -39,9 +40,25 @@ function lockedRow(game: Game): string {
         </div>`;
 }
 
-// The loadout in effect order, top to bottom: the unlocked slots, then the locked slots as one
-// row. The element is not shown here (the player panel has it). Tapping two slots swaps them
-// (only while the channel is empty), and tapping a slot places a card you are holding.
+// The chosen element, shown above the slots because it triggers first. It is not a slot: it
+// cannot be tapped, swapped or replaced, so it is a plain block and not a button.
+function elementCard(game: Game): string {
+  const element = game.element;
+
+  if (element === null) {
+    return "";
+  }
+
+  return `
+        <div class="element-card" data-element="${escapeHtml(element.id)}">
+          <span class="slot-name">${elementIcon(element.id)}${escapeHtml(element.name)}</span>
+          <span class="slot-text">${escapeHtml(element.description ?? "")}</span>
+        </div>`;
+}
+
+// The loadout in effect order, top to bottom: the element (fixed, not a slot), the unlocked
+// slots, then the locked slots as one row. Tapping two slots swaps them (only while the channel
+// is empty), and tapping a slot places a card you are holding.
 export function loadoutPanel(game: Game, { locked = false }: LoadoutOptions = {}): string {
   const pending = game.pendingCard;
   const canClick =
@@ -51,7 +68,7 @@ export function loadoutPanel(game: Game, { locked = false }: LoadoutOptions = {}
       game.phase === "reward" ||
       game.phase === "shop");
 
-  const rows: string[] = [];
+  const rows: string[] = [elementCard(game)];
 
   for (let index = 0; index < game.unlockedSlots; index++) {
     rows.push(slotRow(game, index, canClick));
@@ -64,7 +81,7 @@ export function loadoutPanel(game: Game, { locked = false }: LoadoutOptions = {}
     : pending
       ? "Tap a slot to place it. It replaces the card there."
       : canClick
-        ? "Cards trigger from top to bottom. Tap two slots to swap them."
+        ? "The element triggers first, then the cards from top to bottom. Tap two slots to swap them."
         : "Release the channel to reorder.";
 
   const cancel = pending ? `<button class="small" data-action="cancel">Cancel</button>` : "";

@@ -21,7 +21,7 @@ mage-tower/
 └─ src/
    ├─ main.ts                 entry point, resumes a saved run and mounts the app
    ├─ style.css               styles for the text prototype
-   ├─ assets/art/             enemy images (png): goblin scout, stone golem, tower warden
+   ├─ assets/art/             enemy images (png), one for each of the twenty enemies (twelve mobs, eight bosses), named after the enemy (goblin-scout.png)
    ├─ core/                   pure TypeScript, no DOM, fully testable
    │  ├─ types.ts             Card, Effect, Loadout, ChannelCard, ChannelRules, StageRule, StageConfig, StageSetup, StageState, CastResult
    │  ├─ channel.ts           channel helpers (power, multiplier, backfire) and drawCard
@@ -54,7 +54,7 @@ mage-tower/
    └─ ui/
       ├─ app.ts               mounts the app, keeps the UI-only state and the cast playback, turns clicks into store calls
       ├─ html.ts              escapeHtml (safe in text and in quoted attributes), used by every view
-      ├─ icons.ts             inline SVG icons (the elements, coin, menu, the log, enemy and loadout tabs, the shop's buy and sell tabs, the Unstable warning)
+      ├─ icons.ts             inline SVG icons (the elements, coin, menu, the log, enemy and loadout tabs, the shop's buy and sell tabs, the Unstable warning, the magic circle for a cast left, and the check, crown and lock of the tower progression)
       ├─ enemy-art.ts         imported enemy illustrations, looked up by stage name, with a generic face fallback
       ├─ enemy-art.test.ts    tests for enemyArt (the imported images and the generic fallback)
       ├─ ui-state.ts          UiState: the UI-only state (menu, tabs, backfire preview, cast animation, reward confirmation, the selected element, the starting loadout popup) the views are given
@@ -63,8 +63,8 @@ mage-tower/
       │  ├─ pick-screen.ts    the four elements in one row with big icons, the selected one's description, and a Choose button
       │  ├─ pick-screen.test.ts  tests for the pick screen
       │  ├─ reward-screen.ts  the reward options and the loadout, with Skip pinned
-      │  ├─ shop-screen.ts    Buy, Sell and Loadout tabs, with the round progress row and Next stage (or Begin Round) pinned
-      │  ├─ shop-screen.test.ts  tests for the round progress row
+      │  ├─ shop-screen.ts    Buy, Sell and Loadout tabs, with the tower progression panel and Next stage (or Begin Round) pinned
+      │  ├─ shop-screen.test.ts  tests for the tower progression panel
       │  └─ stage-screen.ts   the stage screen in four regions (player panel, tab section, channel, buttons), built from the panels below
       ├─ components/          the panels of the screens, one per file
       │  ├─ player-panel.ts   one row: element chip, gold, and the menu (seed, sound switch, Abandon run)
@@ -74,8 +74,10 @@ mage-tower/
       │  ├─ card-type.ts      typeBadge: the Modifier or Item label on a card
       │  ├─ start-popup.ts    startingLoadoutPopup: the popup after the pick, with the element and the starting loadout in effect order, the seed, and Start and Re-roll buttons
       │  ├─ start-popup.test.ts  tests for the popup
-      │  ├─ loadout-panel.ts  the loadout in effect order: the slots, then one row for locked slots (the element is in the player panel, not here)
-      │  ├─ channel-panel.ts  pile, discard and casts on top, the five fixed card slots, and the power line
+      │  ├─ loadout-panel.ts  the loadout in effect order: the element on top (a fixed card, not a slot), the slots, then one row for locked slots
+      │  ├─ loadout-panel.test.ts  tests for the element card in the loadout panel
+      │  ├─ channel-panel.ts  pile, discard and casts on top (casts left as a row of magic circles, one each), the five fixed card slots, and the power line
+      │  ├─ channel-panel.test.ts  tests for the casts left
       │  ├─ action-bar.ts     Draw (filled) and Release (outlined) at equal width, or New game; disabled buttons are grey and dashed
       │  └─ log-panel.ts      the newest 30 lines of the game log (the game keeps the rest)
       ├─ animation/
@@ -87,7 +89,7 @@ mage-tower/
       └─ styles/
          ├─ tokens.css        design tokens: colors (light and dark; element, card kind, gold and warning colors), type scale, spacing, radius, shadow, motion, tap size, safe areas
          ├─ stage-layout.css  the fixed-height layout of the stage screen
-         └─ components.css    styles for the Phase 4 components: icons, player panel and menu, tabs, enemy tab, pick screen element row, channel panel, action bar, cast animation
+         └─ components.css    styles for the Phase 4 components: icons, player panel and menu, tabs, enemy tab, pick screen element row, the element card of the loadout, channel panel, tower progression, action bar, cast animation
 ```
 
 The tree should be updated when the structure changes.
@@ -103,7 +105,7 @@ The tree should be updated when the structure changes.
 7. **All randomness goes through `rng.ts` with a seed.** That covers shuffling the channel deck, random starting modifier and item picks, the mob or boss picked for each stage, the boss rule, rewards, shop offers, and chance triggers. The RNG state is stored in `StageState.seed` and `Game.seed`, so everything is reproducible in tests. The only place a seed comes from the clock is the store, when it starts a new game.
 8. **Core functions do not mutate their inputs.** They take the current state and return the next state, which keeps tests simple and makes undo or replays possible later.
 9. **Channel rules come from one place.** `getChannelRules(loadout, stageRule, element)` builds the effective Unstable limit, multiplier cap and half-value threshold from the fixed element, loadout and stage rule. `channel.ts`, `round.ts` and `scoring.ts` take those rules as an argument and default to the plain rules.
-10. **Stage bookkeeping has one owner.** Only `releaseCast` in `round.ts` changes `castNumber` and `castsRemaining`, moves the channel to the discard pile, reshuffles the discard pile into an empty draw pile (while the stage goes on), and sets the stage status.
+10. **Stage bookkeeping has one owner.** Only `releaseCast` in `round.ts` changes `castNumber` and `castsRemaining`, moves the channel to the discard pile, reshuffles the discard pile into the draw pile (while the stage goes on and fewer than 5 cards are left in the draw pile), and sets the stage status.
 
 ## Core types
 
@@ -205,14 +207,14 @@ Notes:
 - `addUnstableTolerance` is a channel rule. `getChannelRules` reads it from the fixed element and loadout (only from effects with the `always` trigger), and scoring ignores it.
 - `core/run.ts` adds `RewardOption` and `ShopOffer`, and `state/game.ts` adds `Phase`, `PendingCard`, `CastReport` and `Game`.
 
-Example: Fire is `+25 damage`, then `+5 damage per burn stack`, then `add burn stack`, all expressed as data.
+Example: Fire is `+25 damage`, then `+8 damage per burn stack`, then `add burn stack`, all expressed as data.
 
 ## Casting flow
 
 1. `getChannelRules(loadout, stage.rule, element)` gives the rules for this stage.
 2. `canDraw`, `drawIntoChannel` and `drawCard` use the rules: `drawCard` moves the top card of the draw pile into the channel and reports whether it caused a backfire. It never draws past 5 cards, after a backfire, or from an empty pile.
 3. `shouldAutoRelease` says when the channel must release by itself (full, or backfired).
-4. `releaseCast(state, loadout, element)` calls `resolveCast`, which computes the starting total (`channelPower` × `channelMultiplier`), then runs the fixed element and slots 1 through 5 in order, returning a `CastResult`. A backfire returns a score of 0 with a trace that says why. `releaseCast` then adds the damage, moves the channel to the discard pile, updates `castNumber` and `castsRemaining`, and sets the status to `cleared` or `failed` when it applies. If the stage goes on and the draw pile is now empty, it shuffles the discard pile into the draw pile with the seed, so the next cast can always draw.
+4. `releaseCast(state, loadout, element)` calls `resolveCast`, which computes the starting total (`channelPower` × `channelMultiplier`), then runs the fixed element and slots 1 through 5 in order, returning a `CastResult`. A backfire returns a score of 0 with a trace that says why. `releaseCast` then adds the damage, moves the channel to the discard pile, updates `castNumber` and `castsRemaining`, and sets the status to `cleared` or `failed` when it applies. If the stage goes on and the draw pile now has fewer than 5 cards (the most a channel can draw), it shuffles the remaining draw pile and the discard pile together into a new draw pile with the seed, so the next cast can always draw a full channel.
 5. Chance triggers roll `nextRandom(state.seed)` inside `resolveCast`, and the next seed is returned in `nextState`.
 
 Boss rules reach the code in four places, depending on what they change:
@@ -275,13 +277,14 @@ All UI-only state is one `UiState` object (`ui/ui-state.ts`) that `mountApp` bui
 - **Hover only where there is a pointer.** Hover styles are inside `@media (hover: hover)`, so touch screens do not keep a card highlighted after a tap.
 - **Keyboard focus** shows a ring (`--focus-ring`) on every button and on the log.
 - **Motion is short and optional.** Button transitions use `--ease-quick`, and `prefers-reduced-motion: reduce` turns off transitions, the press effect and the cast animation.
+- **The multiplier pops when it changes.** The channel panel marks the multiplier value with `data-multiplier`. Every render replaces the markup, so `mountApp` remembers the value shown by the last render (`lastMultiplier`) and, after a render, adds the `pop` class to the new element only when its text differs (a CSS animation that scales it up to 1.6 and back in about 320 ms). A render that shows the same value (switching tabs, the menu, a step of the cast animation) does not pop it, the first render after loading does not pop it, and the first draw after the channel was empty does. This part is in `app.ts` and is not unit tested, since it needs a browser; the test covers the marker.
 - **All buttons** use `touch-action: manipulation` (no double-tap zoom delay) and have no tap highlight.
 
 ### Other screens
 
 - **Pick:** a title block (title, short explanation, seed) and the four elements in one row of `.element-pick` buttons (`.element-grid`), each a big icon over its name in the element's color. Tapping one only selects it (`select-element`, kept in `pickElement`); the selected element's description shows in a panel under the row, and the Choose button pinned at the bottom (`pick`) starts the run. The first element is selected until the player taps another. After the pick, `startingLoadoutPopup` (`components/start-popup.ts`) shows over the first stage: the element and the unlocked loadout cards in effect order (the element, then slot 1, then slot 2), so the player sees the random cards, such as Glass Cannon, before the first draw. The popup also shows the run's seed and has two buttons. Start (or Escape) closes it. Re-roll (`reroll` in the store, which calls `applyReroll`) starts a new run with a fresh seed from the clock and the same element, so the loadout and the first enemy are rolled again; the popup stays open to show them. Re-roll only works before the first draw of the first stage, and it can be used as often as the player likes. The popup is UI state only, so a reload during the first stage does not show it again.
 - **Reward:** the player panel on top (so gold is in view), the reward options and the loadout in the scrolling middle, and Skip pinned at the bottom. After confirming a card reward, it fills the first empty unlocked slot automatically; if none is empty, the options go away and the loadout remains so the player can choose a slot. Tapping a modifier or item reward first opens a popup showing the card, with Yes and No (Escape also answers No); only Yes takes the card. Deck changes are taken with one tap, with no popup.
-- **Shop:** the player panel and three tabs (Buy, Sell, Loadout) on top, the selected tab's content in the scrolling middle, and Next stage (or Begin Round) pinned at the bottom, with a round progress row (`roundProgress` in `shop-screen.ts`: Enemy 1, Enemy 2, Boss, each marked complete, next or upcoming) above the button. The selected tab is UI state (`shopTab` in `mountApp`), never saved. Buying a card moves to the Loadout tab to place it, and placing or cancelling moves back to Buy. Leaving the shop, restarting and abandoning reset it to Buy. After the boss, the Buy tab says the round is cleared.
+- **Shop:** the player panel and three tabs (Buy, Sell, Loadout) on top, the selected tab's content in the scrolling middle, and Next stage (or Begin Round) pinned at the bottom, with a tower progression panel (`roundProgress` in `shop-screen.ts`: a "Tower progression" title with the round number, and Enemy 1, Enemy 2, Boss and Next Round as icons on a horizontal bar, each marked complete, next or upcoming; a cleared step shows a check, the boss a crown, and the next round a lock that opens once the boss is beaten; the bar is filled up to the last cleared step with the `--fill` custom property) above the button. The selected tab is UI state (`shopTab` in `mountApp`), never saved. Buying a card moves to the Loadout tab to place it, and placing or cancelling moves back to Buy. Leaving the shop, restarting and abandoning reset it to Buy. After the boss, the Buy tab says the round is cleared.
 - **Lost:** the stage screen with a "Run over" panel (where the run ended and the gold left) under the channel, and New game in place of Draw and Release.
 
 ### Cast animation
@@ -312,8 +315,8 @@ When a cast is released (by the Release button, or by the automatic release at 5
 The stage screen is one portrait screen that fits a phone without scrolling the page (layout and behavior: see "Stage screen layout" in the overview). Top to bottom:
 
 1. **Player panel:** one row with the element (icon and name), gold (coin icon and number) and a menu button (the run's seed, the sound switch and Abandon run).
-2. **Tab section:** a row of three icon tabs (combat log, enemy view, loadout) above one content area that takes the remaining height. The enemy view holds the enemy image, name, round and stage, the HP meter and the stage's rule. The loadout tab holds the unlocked slots, then the locked ones as one row (the element is in the player panel, not listed here).
-3. **Channel panel:** pile and discard counts at the top, casts left, the five card slots (the drawn cards, with a red state for a backfire), and the power and Unstable count.
+2. **Tab section:** a row of three icon tabs (combat log, enemy view, loadout) above one content area that takes the remaining height. The enemy view holds the enemy image, name, round and stage, the HP meter and the stage's rule. The loadout tab holds the element on top (a fixed card with its name and description, not a slot and not tappable), then the unlocked slots, then the locked ones as one row. The loadout panel is the same one the reward and shop screens show.
+3. **Channel panel:** pile and discard counts at the top, the casts left as a row of magic circles (one per cast, and a released cast takes one away), the five card slots (the drawn cards, with a red state for a backfire), and the power and Unstable count.
 4. **Action bar:** the Draw and Release buttons.
 
 Structure:
@@ -337,7 +340,7 @@ UI rules for this screen:
   - `bot.ts` has the bot: a play style (draw 2, 3, 4 or 5 cards before releasing, or "smart", which draws while one more card raises the average score), reward and shop choices by how much damage each option adds in a made-up 4-cast stage, and loadout ordering by the score of typical channels. It calls the game's own functions (`applyDraw`, `applyRelease`, `applyBuy`, ...) and the core functions, so it follows the real rules.
   - `run.ts` has the modes: `seed` (one seed, 5 play styles per element, the default), `sample --seeds N` (many seeds: stages cleared, a funnel, who ends the runs, boss deaths by rule), `mobs --seeds N` (how often each mob is beaten at the start, per element), and `all`. `--seed N` sets the seed and `--cap N` stops a run after N stages cleared.
   - The bot is a mediocre player, so compare elements, enemies and tuning changes with each other. A changed card, enemy or tuning number is picked up automatically, because the bot imports the data files.
-- Tests sit next to the code they cover (`*.test.ts`), including a few UI tests (the enemy art lookup, the shop's round progress and the cast timeline). `core/test-helpers.ts` has `makeState` (a stage state with sensible defaults), `num` and `unstable` for building channels.
+- Tests sit next to the code they cover (`*.test.ts`), including a few UI tests (the enemy art lookup, the shop's tower progression and the cast timeline). `core/test-helpers.ts` has `makeState` (a stage state with sensible defaults), `num` and `unstable` for building channels.
 - Card tests use fixed seeds found by searching for one whose first roll hits or misses a chance, so lucky effects are tested deterministically.
 - The reference casts below are the anchor tests for the scoring engine.
 
@@ -353,7 +356,7 @@ UI rules for this screen:
 
 The reference casts from the overview. With the fixed Fire (it triggers first), Cracked Staff in slot 1, and Pierce in slot 2:
 
-- Cast 1 (draw 5, Unstable, 3) scores **84**.
-- Cast 2 (one burn stack, draw 4, 4) scores **52**.
-- With Pierce in slot 1 and Staff in slot 2, the fixed Fire still triggers first and cast 1 scores **74**, which proves slot order matters while the element never moves.
+- Cast 1 (draw 5, Unstable, 3) scores **91**.
+- Cast 2 (one burn stack, draw 4, 4) scores **67**.
+- With Pierce in slot 1 and Staff in slot 2, the fixed Fire still triggers first and cast 1 scores **81**, which proves slot order matters while the element never moves.
 - Drawing a second Unstable card in one cast scores **0**.

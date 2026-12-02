@@ -14,8 +14,8 @@ export function pickScreen(game: Game, ui: UiState): string {
 
   const top = `
       <div class="title-block">
-        <h1>Mage Tower</h1>
-        <p class="muted">Seed ${game.startSeed}</p>
+        <h1>MAGE TOWER</h1>
+        
         <br>
         <p>Draw numbered mana cards to build power, each draw increases the multiplier by 0.5.</p>
         <br>
@@ -48,6 +48,7 @@ export function pickScreen(game: Game, ui: UiState): string {
     body: `<div class="element-grid">${row}</div>${detail}`,
     scrollKey: "pick",
     actions: `
+      <p class="muted seed-info">Seed ${game.startSeed}</p>
       <div class="actions">
         <button class="action-primary" data-action="pick" data-id="${escapeHtml(selected.id)}">Choose ${escapeHtml(selected.name)}</button>
       </div>`,

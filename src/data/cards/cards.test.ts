@@ -32,40 +32,41 @@ function findSeed(p: number, fires: boolean): number {
 }
 
 describe("Ice", () => {
-  it("adds 15 damage and freezes every 3rd cast for ×3", () => {
+  it("adds 15 damage and freezes every 2nd cast for ×3", () => {
     const score = (castNumber: number) =>
       castWithElement(ice, makeState({ castNumber, channel: [num(5)] })).score;
 
+    // power 5 × 1 = 5, +15 = 20, and ×3 = 60 on every 2nd cast
     expect(score(1)).toBe(20);
-    expect(score(2)).toBe(20);
-    expect(score(3)).toBe(60);
-    expect(score(6)).toBe(60);
+    expect(score(2)).toBe(60);
+    expect(score(3)).toBe(20);
+    expect(score(4)).toBe(60);
   });
 });
 
 describe("Lightning", () => {
   const channel = [num(5), unstable];
 
-  it("gets the Unstable bonus, and ×2 when the 25% roll hits", () => {
-    const hit = findSeed(0.25, true);
-    const miss = findSeed(0.25, false);
+  it("gets the Unstable bonus, and ×2 when the 30% roll hits", () => {
+    const hit = findSeed(0.3, true);
+    const miss = findSeed(0.3, false);
 
-    // power 5 × 1.5 = 7, +17 = 24, then ×2 = 48 on a hit, then +15 for the Unstable card
-    expect(castWithElement(lightning, makeState({ channel, seed: hit })).score).toBe(63);
-    expect(castWithElement(lightning, makeState({ channel, seed: miss })).score).toBe(39);
+    // power 5 × 1.5 = 7, +24 = 31, then ×2 = 62 on a hit, then +15 for the Unstable card
+    expect(castWithElement(lightning, makeState({ channel, seed: hit })).score).toBe(77);
+    expect(castWithElement(lightning, makeState({ channel, seed: miss })).score).toBe(46);
   });
 
   it("gets no Unstable bonus without an Unstable card", () => {
-    const miss = findSeed(0.25, false);
+    const miss = findSeed(0.3, false);
 
-    // power 10 × 1.5 = 15, +17 = 32
+    // power 10 × 1.5 = 15, +24 = 39
     expect(
       castWithElement(lightning, makeState({ channel: [num(5), num(5)], seed: miss })).score,
-    ).toBe(32);
+    ).toBe(39);
   });
 
   it("marks a successful roll in the trace", () => {
-    const hit = findSeed(0.25, true);
+    const hit = findSeed(0.3, true);
     const result = castWithElement(lightning, makeState({ channel, seed: hit }));
 
     expect(result.trace.some((step) => step.description.includes("lucky roll"))).toBe(true);
@@ -81,11 +82,11 @@ describe("Earth", () => {
   });
 
   it("scores a channel with two Unstable cards instead of backfiring", () => {
-    // power 5 × 2 (3 cards) = 10, +24 = 34
+    // power 5 × 2 (3 cards) = 10, +25 = 35
     const result = castWithElement(earth, makeState({ channel: [num(5), unstable, unstable] }));
 
     expect(result.backfired).toBe(false);
-    expect(result.score).toBe(34);
+    expect(result.score).toBe(35);
   });
 });
 

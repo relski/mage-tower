@@ -10,7 +10,7 @@ import { pierce } from "../data/cards/modifiers";
 const loadout: Loadout = [crackedStaff, pierce, null, null, null];
 
 describe("resolveCast: reference casts", () => {
-  it("scores cast 1 (draw 5, Unstable, 3) as 84", () => {
+  it("scores cast 1 (draw 5, Unstable, 3) as 91", () => {
     const state = makeState({ channel: [num(5), unstable, num(3)] });
     const result = resolveCast(loadout, state, fire);
 
@@ -32,7 +32,7 @@ describe("resolveCast: reference casts", () => {
     expect(result.nextState.stacks).toEqual({ burn: 1 });
   });
 
-  it("scores cast 2 (one burn stack, draw 4, 4) as 52", () => {
+  it("scores cast 2 (one burn stack, draw 4, 4) as 67", () => {
     const state = makeState({
       castNumber: 2,
       stacks: { burn: 1 },
@@ -40,12 +40,12 @@ describe("resolveCast: reference casts", () => {
     });
     const result = resolveCast(loadout, state, fire);
 
-    expect(result.score).toBe(63);
-    expect(result.trace.map((step) => step.total)).toEqual([12, 37, 42, 42, 63]);
+    expect(result.score).toBe(67);
+    expect(result.trace.map((step) => step.total)).toEqual([12, 37, 45, 45, 67]);
     expect(result.nextState.stacks).toEqual({ burn: 2 });
   });
 
-  it("scores 74 when the item and modifier are swapped: the element still triggers first", () => {
+  it("scores 81 when the item and modifier are swapped: the element still triggers first", () => {
     const reordered: Loadout = [pierce, crackedStaff, null, null, null];
     const state = makeState({ channel: [num(5), unstable, num(3)] });
 

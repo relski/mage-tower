@@ -48,6 +48,7 @@
 .element-chip[data-element="fire"],
 .element-pick[data-element="fire"],
 .element-detail[data-element="fire"],
+.element-card[data-element="fire"],
 .pending-card[data-element="fire"] {
   --chip: var(--element-fire);
 }
@@ -55,6 +56,7 @@
 .element-chip[data-element="ice"],
 .element-pick[data-element="ice"],
 .element-detail[data-element="ice"],
+.element-card[data-element="ice"],
 .pending-card[data-element="ice"] {
   --chip: var(--element-ice);
 }
@@ -62,6 +64,7 @@
 .element-chip[data-element="lightning"],
 .element-pick[data-element="lightning"],
 .element-detail[data-element="lightning"],
+.element-card[data-element="lightning"],
 .pending-card[data-element="lightning"] {
   --chip: var(--element-lightning);
 }
@@ -69,6 +72,7 @@
 .element-chip[data-element="earth"],
 .element-pick[data-element="earth"],
 .element-detail[data-element="earth"],
+.element-card[data-element="earth"],
 .pending-card[data-element="earth"] {
   --chip: var(--element-earth);
 }
@@ -135,6 +139,25 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  color: var(--chip);
+}
+
+/* the element at the top of the loadout tab: not a button, tinted in the element's color */
+.element-card {
+  --chip: var(--text);
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-2) var(--space-3);
+  background: color-mix(in srgb, var(--chip) 14%, var(--bg));
+  border: 1px solid var(--chip);
+  border-radius: var(--radius);
+}
+
+.element-card .slot-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: bold;
   color: var(--chip);
 }
 
@@ -255,14 +278,14 @@
 .tab[aria-selected="true"] {
   color: var(--text);
   background: var(--bg);
-  border-color: var(--accent);
-  box-shadow: inset 0 -3px 0 var(--accent);
+  border-color: var(--muted);
+  box-shadow: inset 0 -3px 0 var(--muted);
 }
 
 @media (hover: hover) {
   .tab[aria-selected="false"]:hover {
     color: var(--text);
-    border-color: var(--accent);
+    border-color: var(--muted);
   }
 }
 
@@ -362,6 +385,39 @@
   vertical-align: text-bottom;
 }
 
+/* the casts left: one magic circle each, and a cast that is released takes one away */
+.cast-meter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.cast-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.cast-pip {
+  display: inline-flex;
+}
+
+.cast-pip .icon {
+  width: 1.3em;
+  height: 1.3em;
+  vertical-align: middle;
+}
+
+/* a value in the power line that pops larger and shrinks back when it changes (the app adds
+   the pop class only to a new value, so it does not repeat on every render) */
+.stat-value {
+  display: inline-block;
+}
+
+.stat-value.pop {
+  animation: stat-pop 320ms ease-out;
+}
+
 .channel-slots {
   display: grid;
   grid-template-columns: repeat(var(--slots, 5), minmax(0, 1fr));
@@ -382,6 +438,19 @@
 .channel-slot.empty {
   border-style: dashed;
   border-color: var(--border);
+  position: relative;
+}
+
+.channel-slot.empty::after {
+  position: absolute;
+  content: '?';
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%,-50%);
+  font-size: var(--font-xl);
+  font-weight: normal;
+  color: var(--muted);
+  z-index: 10;
 }
 
 .channel-slot.number {
@@ -406,77 +475,109 @@
   -webkit-user-select: none;
 }
 
-.round-progress {
+/* The shop's tower progression: a titled panel with the stages of the round and the next round as
+   icons on a horizontal bar. The grey bar runs from the first icon to the last, and the green bar
+   is filled (--fill) up to the last cleared stage. */
+.tower-progress-panel {
+  padding: var(--space-2) var(--space-3);
+}
+
+.tower-head {
   display: flex;
-  margin: 0 0 var(--space-2);
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.tower-head h2 {
+  margin: 0;
+  font-size: var(--font-lg);
+}
+
+.tower-progress {
+  --node-size: 2rem;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--steps), minmax(0, 1fr));
+  margin: var(--space-2) 0 0;
   padding: 0;
   list-style: none;
 }
 
-.round-progress-step {
+/* the bar sits behind the icons, at their middle, and starts and ends at the first and last icon */
+.tower-progress::before,
+.tower-progress::after {
+  position: absolute;
+  top: calc(var(--node-size) / 2 - 2px);
+  left: calc(100% / (var(--steps) * 2));
+  height: 4px;
+  border-radius: var(--radius-pill);
+  content: "";
+}
+
+.tower-progress::before {
+  right: calc(100% / (var(--steps) * 2));
+  background: var(--border);
+}
+
+.tower-progress::after {
+  width: calc((100% - 100% / var(--steps)) * var(--fill, 0));
+  background: var(--win);
+}
+
+.tower-step {
   position: relative;
-  z-index: 0;
+  z-index: 1;
   display: flex;
-  flex: 1 1 0;
   flex-direction: column;
   align-items: center;
   gap: var(--space-1);
   color: var(--muted);
-  font-size: var(--font-xs);
+  font-size: var(--font-sm);
+  text-align: center;
 }
 
-.round-progress-step:not(:last-child)::after {
-  position: absolute;
-  top: 9px;
-  left: 50%;
-  z-index: -1;
+/* the panel color behind the icon hides the bar where the icon is not solid */
+.tower-node {
+  display: grid;
+  place-items: center;
+  width: var(--node-size);
+  height: var(--node-size);
+  background: var(--panel);
+  border-radius: 50%;
+}
+
+.tower-node .icon {
   width: 100%;
-  height: 2px;
-  background: var(--border);
-  content: "";
+  height: 100%;
 }
 
-.round-progress-step.is-complete {
-  color: var(--win);
+.tower-step.is-complete {
+  color: var(--text);
 }
 
-.round-progress-step.is-complete::after {
-  background: var(--win);
-}
-
-.round-progress-step.is-next {
-  color: var(--accent);
+.tower-step.is-next {
+  color: var(--text);
   font-weight: bold;
 }
 
-.round-progress-dot {
-  width: 20px;
-  height: 20px;
-  box-sizing: border-box;
-  border: 2px solid var(--border);
-  border-radius: 50%;
-  background: var(--bg);
+.tower-step.is-next .tower-node {
+  box-shadow: 0 0 0 2px var(--accent);
 }
 
-.round-progress-step.is-complete .round-progress-dot {
-  border-color: var(--win);
-  background: var(--win);
-}
-
-.round-progress-step.is-next .round-progress-dot {
-  border-color: var(--accent);
-  background: var(--accent);
+.tower-step.is-upcoming .tower-node {
+  opacity: 0.65;
 }
 
 .action-primary {
-  color: var(--bg);
+  color: var(--text);
   background: var(--accent);
   border: 2px solid var(--accent);
 }
 
 .action-secondary {
   color: var(--accent);
-  background: transparent;
+  background: var(--text);
   border: 2px solid var(--accent);
 }
 
@@ -637,6 +738,20 @@
   }
 }
 
+@keyframes stat-pop {
+  0% {
+    transform: scale(1);
+  }
+
+  40% {
+    transform: scale(1.6);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
 @keyframes enemy-shake {
   0%,
   100% {
@@ -663,6 +778,7 @@
 /* no movement for people who ask for less (the app skips the animation itself in that case) */
 @media (prefers-reduced-motion: reduce) {
   .cast-total,
+  .stat-value.pop,
   .enemy-image.hit > svg,
   .enemy-image.hit > img {
     animation: none;

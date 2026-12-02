@@ -8,8 +8,8 @@ import { fire } from "../data/cards/elements";
 import { crackedStaff } from "../data/cards/items";
 import { pierce } from "../data/cards/modifiers";
 
-// the reference cast from scoring.test.ts: draw 5, Unstable, 3 scores 84 with this loadout
-// (power 8 × 2 = 16, Fire +20, Cracked Staff +20, Pierce ×1.5 = 84)
+// the reference cast from scoring.test.ts: draw 5, Unstable, 3 scores 91 with this loadout
+// (power 8 × 2 = 16, Fire +25, Cracked Staff +20, Pierce ×1.5 = 91)
 const loadout: Loadout = [crackedStaff, pierce, null, null, null];
 const channel = [num(5), unstable, num(3)];
 

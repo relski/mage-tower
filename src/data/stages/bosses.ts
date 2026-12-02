@@ -24,7 +24,7 @@ function boss(name: string): StageConfig {
     name,
     hp: { minValue: 450, maxValue: 550 },
     hpGrowthPerRound: { minValue: 50, maxValue: 75 },
-    casts: 4,
+    casts: 5,
     rule: null,
   };
 }

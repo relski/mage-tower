@@ -26,7 +26,7 @@ export function startingLoadoutPopup(game: Game): string {
       if (slot === null) {
         return `
           <div class="pending-card" data-element="${escapeHtml(card.id)}">
-            <span class="slot-name">${elementIcon(card.id)}${escapeHtml(card.name)} · your element</span>
+            <span class="slot-name">${elementIcon(card.id)}${escapeHtml(card.name)}</span>
             <span class="slot-text">${escapeHtml(card.description ?? "")}</span>
           </div>`;
       }

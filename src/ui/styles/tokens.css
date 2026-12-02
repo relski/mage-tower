@@ -7,7 +7,7 @@
   --bg: #ffffff;
   --panel: #f3f4f6;
   --border: #d1d5db;
-  --accent: #7c3aed;
+  --accent: #2563eb;
   --win: #15803d;
   --lose: #b91c1c;
   --channel-value-bg: #dbeafe;
@@ -24,10 +24,10 @@
   --warn-border: #f59e0b;
 
   /* one color per element, matching the card ids in data/cards/elements.ts */
-  --element-fire: #ea580c;
-  --element-ice: #0891b2;
-  --element-lightning: #ca8a04;
-  --element-earth: #8b5e34;
+  --element-fire: #FF713D;
+  --element-ice: #48BDEB;
+  --element-lightning: #B18AFF;
+  --element-earth: #83A85A;
 
   /* one color per kind of loadout card, for its badge */
   --type-modifier: #0f766e;
@@ -70,7 +70,7 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
 
-  --mono: ui-monospace, "SF Mono", Consolas, monospace;
+  --sans: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -80,25 +80,25 @@
     --bg: #16171d;
     --panel: #1f2028;
     --border: #2e303a;
-    --accent: #c084fc;
+    --accent: #2563eb;
     --win: #4ade80;
     --lose: #f87171;
-    --channel-value-bg: #172554;
-    --channel-value-border: #60a5fa;
-    --channel-value-text: #bfdbfe;
-    --channel-unstable-bg: linear-gradient(135deg, #52525b, #a1a1aa 48%, #3f3f46);
-    --channel-unstable-border: #a1a1aa;
-    --channel-unstable-text: #18181b;
+    --channel-value-bg: #1e1e1e;
+    --channel-value-border: #ffe386;
+    --channel-value-text: #ffe386;
+    --channel-unstable-bg: radial-gradient(circle, hsla(296, 100%, 6%, 1) 18%, hsla(5, 90%, 24%, 1) 100%);
+    --channel-unstable-border: #ee5c27;
+    --channel-unstable-text: #ee5c27;
     --backfire-border: #ef4444;
 
     --warn-bg: #3b2a0a;
     --warn-text: #fcd34d;
     --warn-border: #f59e0b;
 
-    --element-fire: #fb923c;
-    --element-ice: #22d3ee;
-    --element-lightning: #facc15;
-    --element-earth: #c08a5a;
+    --element-fire: #FF713D;
+    --element-ice: #48BDEB;
+    --element-lightning: #B18AFF;
+    --element-earth: #83A85A;
 
     --type-modifier: #2dd4bf;
     --type-item: #f472b6;

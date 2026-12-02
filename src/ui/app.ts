@@ -87,6 +87,11 @@ export function mountApp(root: HTMLElement): void {
   let castView: CastView | null = null;
   let playedCast: CastReport | null = null; // the latest report handled, so each plays only once
 
+  // The multiplier value shown after the last render: a string, null when no multiplier was
+  // shown (an empty channel, or another screen), or undefined before the first render. The
+  // multiplier pops when this changes, and not when a render shows the same value again.
+  let lastMultiplier: string | null | undefined;
+
   const reducedMotion = (): boolean =>
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -211,6 +216,18 @@ export function mountApp(root: HTMLElement): void {
     if (log) {
       log.scrollTop = logWasScrolledUp ? previousLogScroll : log.scrollHeight;
     }
+
+    // The multiplier pops each time its value changes. Every render replaces the markup, so a
+    // new element starts its animation only when it has the pop class, and a render that shows
+    // the same value (a tab, the menu, a cast animation step) leaves it without one.
+    const multiplier = root.querySelector<HTMLElement>("[data-multiplier]");
+    const multiplierText = multiplier?.textContent ?? null;
+
+    if (multiplier !== null && lastMultiplier !== undefined && multiplierText !== lastMultiplier) {
+      multiplier.classList.add("pop");
+    }
+
+    lastMultiplier = multiplierText;
 
     // the animation starts after its first screen is in place (its first frame renders again)
     if (started !== null && active !== null) {

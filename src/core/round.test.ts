@@ -225,7 +225,7 @@ describe("a stage over several casts", () => {
     }
     stage = release(stage).nextState;
 
-    expect(stage.totalDamage).toBe(91 + 63);
+    expect(stage.totalDamage).toBe(91 + 67);
     expect(stage.castsRemaining).toBe(2);
     expect(stage.castNumber).toBe(3);
     expect(stage.drawPile).toEqual([num(2), num(6), num(7), num(1), num(3)]);
@@ -235,7 +235,7 @@ describe("a stage over several casts", () => {
 });
 
 describe("reshuffling the discard pile", () => {
-  // power 8 × 2 = 16, Fire +25, Staff +20, Pierce ×1.5 = 84
+  // power 8 × 2 = 16, Fire +25, Staff +20, Pierce ×1.5 = 91
   const spent = [num(5), unstable, num(3)];
 
   it("shuffles the discard pile into the draw pile when a cast empties it", () => {

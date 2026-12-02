@@ -17,7 +17,7 @@ export const towerBat: StageConfig = {
   name: "Tower Bat",
   hp: { minValue: 170, maxValue: 200 },
   hpGrowthPerRound: { minValue: 15, maxValue: 25 },
-  casts: 3,
+  casts: 4,
   rule: null,
 };
 
@@ -34,7 +34,7 @@ export const stoneGolem: StageConfig = {
   name: "Stone Golem",
   hp: { minValue: 280, maxValue: 320 },
   hpGrowthPerRound: { minValue: 30, maxValue: 40 },
-  casts: 4,
+  casts: 5,
   rule: null,
 };
 
@@ -43,7 +43,7 @@ export const shieldKnight: StageConfig = {
   name: "Shield Knight",
   hp: { minValue: 280, maxValue: 320 },
   hpGrowthPerRound: { minValue: 30, maxValue: 40 },
-  casts: 4,
+  casts: 5,
   rule: { kind: "multiplierCap", max: 2.5 },
 };
 
@@ -79,7 +79,7 @@ export const cinderImp: StageConfig = {
   name: "Cinder Imp",
   hp: { minValue: 190, maxValue: 220 },
   hpGrowthPerRound: { minValue: 15, maxValue: 25 },
-  casts: 3,
+  casts: 4,
   rule: null,
 };
 
@@ -97,15 +97,15 @@ export const rustedKnight: StageConfig = {
   name: "Rusted Knight",
   hp: { minValue: 320, maxValue: 360 },
   hpGrowthPerRound: { minValue: 35, maxValue: 45 },
-  casts: 4,
+  casts: 5,
   rule: null,
 };
 
-// a mild half-value rule that already cuts the 7s of the starting deck
+// a mild half-value rule that already cuts the 7s of the starting deck, in a five-cast fight
 export const shadowWisp: StageConfig = {
   name: "Shadow Wisp",
   hp: { minValue: 260, maxValue: 300 },
   hpGrowthPerRound: { minValue: 30, maxValue: 40 },
-  casts: 4,
+  casts: 5,
   rule: { kind: "halfValueAbove", threshold: 6 },
 };
