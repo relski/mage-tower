@@ -15,13 +15,13 @@ export function pickScreen(game: Game, ui: UiState): string {
   const top = `
       <div class="title-block">
         <h1>MAGE TOWER</h1>
-        
-        <br>
-        <p>Draw numbered mana cards to build power, each draw increases the multiplier by 0.5.</p>
-        <br>
-        <p>Beware of Unstable cards, backfire happens when the limit is reached (default max of 2). Release whenever you choose, then arrange your loadout cards to maximize each cast.</p>
-        <br>
-        <p>Your element stays fixed for the entire run.</p>
+        <div class="game-info">
+          <p>Draw numbered mana cards to build power, each draw increases the multiplier by 0.5.</p>
+          <br>
+          <p>Beware of Unstable cards, backfire happens when the limit is reached (default max of 2). Release whenever you choose, then arrange your loadout cards to maximize each cast.</p>
+          <br>
+          <p>Your element stays fixed for the entire run.</p>
+        </div>
       </div>`;
 
   const row = ELEMENTS.map(

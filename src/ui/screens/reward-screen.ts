@@ -72,7 +72,7 @@ export function rewardScreen(game: Game, stage: StageState, ui: UiState): string
     scrollKey: holding ? "reward-placing" : "reward",
     actions: `
       <div class="actions">
-        <button class="action-secondary" data-action="skip" ${holding ? "disabled" : ""}>Skip for ${SKIP_REWARD_GOLD} gold</button>
+        <button class="action-primary" data-action="skip" ${holding ? "disabled" : ""}>Skip for ${SKIP_REWARD_GOLD} gold</button>
       </div>`,
   })}${confirmPopup(game, ui.confirmReward)}`;
 }

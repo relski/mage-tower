@@ -7,15 +7,15 @@
   --bg: #ffffff;
   --panel: #f3f4f6;
   --border: #d1d5db;
-  --accent: #2563eb;
+  --accent: #eb6425;
   --win: #15803d;
   --lose: #b91c1c;
   --channel-value-bg: #dbeafe;
   --channel-value-border: #3b82f6;
   --channel-value-text: #1e3a8a;
-  --channel-unstable-bg: linear-gradient(135deg, #d4d4d8, #fafafa 48%, #a1a1aa);
-  --channel-unstable-border: #a1a1aa;
-  --channel-unstable-text: #3f3f46;
+  --channel-unstable-bg: radial-gradient(circle, hsla(296, 100%, 6%, 1) 18%, hsla(5, 90%, 24%, 1) 100%);
+  --channel-unstable-border: #ee5c27;
+  --channel-unstable-text: #ee5c27;
   --backfire-border: #dc2626;
 
   /* a warning, for example the boss rule badge */
@@ -50,6 +50,9 @@
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 48px;
+  --space-7: 96px;
 
   /* shape and size */
   --radius: 6px;

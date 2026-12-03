@@ -106,7 +106,7 @@ A round has two mob stages and then the boss. Each mob stage picks a random mob 
 | Ghoul Crawler (long fight) | 290–330 | 30–40 | 5 | none |
 | Rusted Knight (tank) | 320–360 | 35–45 | 4 | none |
 | Shadow Wisp | 260–300 | 30–40 | 5 | half value above 6 |
-| Any boss (8 of them, see Boss rules) | 450–550 | 50–75 | 5 | one seeded random boss rule |
+| Any boss (8 of them, see Boss rules) | 420–520 | 50–75 | 5 | one seeded random boss rule |
 
 HP is rolled when each stage starts. Each later round adds a new seeded random increase from that enemy's growth range. Dealing damage equal to the enemy's HP before running out of casts clears the stage; running out of casts ends the run. Clearing the boss opens a shop; leaving it starts the next round at stage 1. HP ranges and growth values are placeholders to tune with playtests.
 
@@ -212,7 +212,7 @@ All numbers are placeholders and live in data files.
 
 ### Boss rules
 
-When the boss stage starts, the seeded RNG picks a boss from the boss pool and, separately, one rule from the boss rule pool, so any boss can come with any rule. The rule is fixed for that stage and repeats when replaying the same seed, and it shows in the Enemy tab. For now the eight bosses (Tower Warden, Hollow Archmage, Brass Sentinel, Hexweaver, Briar Troll, Slumbering Titan, Ice Golem and Sigil Keeper) share the same numbers: 450–550 HP and 5 casts. The rule pool has ten rules:
+When the boss stage starts, the seeded RNG picks a boss from the boss pool and, separately, one rule from the boss rule pool, so any boss can come with any rule. The rule is fixed for that stage and repeats when replaying the same seed, and it shows in the Enemy tab. For now the eight bosses (Tower Warden, Hollow Archmage, Brass Sentinel, Hexweaver, Briar Troll, Slumbering Titan, Ice Golem and Sigil Keeper) share the same numbers: 420–520 HP and 5 casts. The rule pool has ten rules:
 
 - **Multiplier cap:** the channel multiplier cannot go above ×2.
 - **Unstable limit change:** the channel backfires one Unstable card sooner.

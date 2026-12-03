@@ -22,7 +22,7 @@ export const BOSS_RULES = [
 function boss(name: string): StageConfig {
   return {
     name,
-    hp: { minValue: 450, maxValue: 550 },
+    hp: { minValue: 420, maxValue: 520 },
     hpGrowthPerRound: { minValue: 50, maxValue: 75 },
     casts: 5,
     rule: null,

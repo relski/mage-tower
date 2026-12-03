@@ -570,14 +570,14 @@
 }
 
 .action-primary {
-  color: var(--text);
+  color: var(--bg);
   background: var(--accent);
   border: 2px solid var(--accent);
 }
 
 .action-secondary {
   color: var(--accent);
-  background: var(--text);
+  background: var(--bg);
   border: 2px solid var(--accent);
 }
 

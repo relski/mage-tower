@@ -168,7 +168,7 @@ button {
   min-height: 48px;
   font: inherit;
   font-weight: bold;
-  color: var(--text);
+  color: var(--bg);
   background: var(--accent);
   border: 0;
   border-radius: var(--radius);
@@ -228,4 +228,9 @@ button:focus-visible,
 
 .tab-section button {
   font-size: var(--font-xs);
+}
+
+.game-info {
+  padding-top: var(--space-7);
+  text-align: center;
 }
