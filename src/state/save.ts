@@ -1,5 +1,5 @@
 import { SLOT_COUNT } from "../core/loadout";
-import type { RewardOption, ShopOffer } from "../core/run";
+import type { ShopOffer } from "../core/run";
 import type {
   Card,
   CardType,
@@ -12,7 +12,7 @@ import { ELEMENTS } from "../data/cards/elements";
 import { ITEMS } from "../data/cards/items";
 import { MODIFIERS } from "../data/cards/modifiers";
 import { STAGES_PER_ROUND } from "../data/stages/rounds";
-import { MAX_CHANNEL_SIZE, STARTING_UNLOCKED_SLOTS } from "../data/tuning";
+import { MAX_CHANNEL_SIZE, NUMBER_CARD_VALUES, STARTING_UNLOCKED_SLOTS } from "../data/tuning";
 import type { Game, PendingCard, Phase } from "./game";
 
 // Saving a run: the Game is turned into plain JSON and back.
@@ -21,26 +21,20 @@ import type { Game, PendingCard, Phase } from "./game";
 // Pure functions only: reading and writing localStorage lives in save-storage.ts.
 
 // bump this when the saved format changes in a way old saves cannot be read
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 // the log grows with every draw, so only the newest lines are kept in a save
 export const MAX_SAVED_LOG_LINES = 200;
 
-type SavedReward =
-  | { kind: "card", cardId: string }
-  | { kind: "addNumber", value: number }
-  | { kind: "removeUnstable" }
-  | { kind: "removeLowestNumber" };
-
 type SavedOffer =
   | { kind: "card", cardId: string, price: number }
-  | { kind: "removeUnstable", price: number }
+  | { kind: "addNumber", value: number, price: number }
+  | { kind: "removeLowestNumber", price: number }
   | { kind: "unlockSlot", slot: number, price: number };
 
 type SavedPending = {
   cardId: string,
   cost: number,
-  source: PendingCard["source"],
   offerIndex: number,
 };
 
@@ -59,7 +53,6 @@ export type SavedGame = {
     deck: ChannelCard[],
     gold: number,
     stage: StageState | null,
-    rewardOptions: SavedReward[],
     shopOffers: SavedOffer[],
     pendingCard: SavedPending | null,
     selectedSlot: number | null,
@@ -71,14 +64,10 @@ export type SavedGame = {
 // and a lost run is over
 export function isSaveable(game: Game): boolean {
   return (
-    (game.phase === "stage" || game.phase === "reward" || game.phase === "shop") &&
+    (game.phase === "stage" || game.phase === "shop") &&
     game.stage !== null &&
     game.element !== null
   );
-}
-
-function serializeReward(option: RewardOption): SavedReward {
-  return option.kind === "card" ? { kind: "card", cardId: option.card.id } : option;
 }
 
 function serializeOffer(offer: ShopOffer): SavedOffer {
@@ -103,7 +92,6 @@ export function serializeGame(game: Game, savedAt: number): SavedGame {
       deck: game.deck,
       gold: game.gold,
       stage: game.stage,
-      rewardOptions: game.rewardOptions.map(serializeReward),
       shopOffers: game.shopOffers.map(serializeOffer),
       pendingCard:
         game.pendingCard === null
@@ -111,7 +99,6 @@ export function serializeGame(game: Game, savedAt: number): SavedGame {
           : {
               cardId: game.pendingCard.card.id,
               cost: game.pendingCard.cost,
-              source: game.pendingCard.source,
               offerIndex: game.pendingCard.offerIndex,
             },
       selectedSlot: game.selectedSlot,
@@ -223,8 +210,8 @@ function isStageState(value: unknown): value is StageState {
   );
 }
 
-function isSavedPhase(value: unknown): value is "stage" | "reward" | "shop" {
-  return value === "stage" || value === "reward" || value === "shop";
+function isSavedPhase(value: unknown): value is "stage" | "shop" {
+  return value === "stage" || value === "shop";
 }
 
 function parseList<T>(value: unknown, parse: (item: unknown) => T | null): T[] | null {
@@ -247,28 +234,6 @@ function parseList<T>(value: unknown, parse: (item: unknown) => T | null): T[] |
   return parsed;
 }
 
-function parseReward(value: unknown): RewardOption | null {
-  if (!isObject(value)) {
-    return null;
-  }
-
-  switch (value.kind) {
-    case "card": {
-      const card = findCard(value.cardId, ["modifier", "item"]);
-
-      return card === null ? null : { kind: "card", card };
-    }
-    case "addNumber":
-      return isInteger(value.value) ? { kind: "addNumber", value: value.value } : null;
-    case "removeUnstable":
-      return { kind: "removeUnstable" };
-    case "removeLowestNumber":
-      return { kind: "removeLowestNumber" };
-    default:
-      return null;
-  }
-}
-
 function parseOffer(value: unknown): ShopOffer | null {
   if (!isObject(value) || !isInteger(value.price) || value.price < 0) {
     return null;
@@ -280,8 +245,13 @@ function parseOffer(value: unknown): ShopOffer | null {
 
       return card === null ? null : { kind: "card", card, price: value.price };
     }
-    case "removeUnstable":
-      return { kind: "removeUnstable", price: value.price };
+    case "addNumber":
+      return isInteger(value.value) &&
+        (NUMBER_CARD_VALUES as readonly number[]).includes(value.value)
+        ? { kind: "addNumber", value: value.value, price: value.price }
+        : null;
+    case "removeLowestNumber":
+      return { kind: "removeLowestNumber", price: value.price };
     case "unlockSlot":
       return isInteger(value.slot) && value.slot >= STARTING_UNLOCKED_SLOTS && value.slot < SLOT_COUNT
         ? { kind: "unlockSlot", slot: value.slot, price: value.price }
@@ -293,36 +263,24 @@ function parseOffer(value: unknown): ShopOffer | null {
 
 function parsePending(
   value: unknown,
-  phase: "stage" | "reward" | "shop",
-  rewardCount: number,
+  phase: "stage" | "shop",
   offerCount: number,
 ): PendingCard | null {
   if (
+    phase !== "shop" ||
     !isObject(value) ||
     !isInteger(value.cost) ||
     value.cost < 0 ||
     !isInteger(value.offerIndex) ||
-    value.offerIndex < 0
+    value.offerIndex < 0 ||
+    value.offerIndex >= offerCount
   ) {
     return null;
   }
 
   const card = findCard(value.cardId, ["modifier", "item"]);
 
-  // a held card only exists on the screen it came from
-  if (card === null) {
-    return null;
-  }
-
-  if (value.source === "reward" && phase === "reward" && value.offerIndex < rewardCount) {
-    return { card, cost: value.cost, source: "reward", offerIndex: value.offerIndex };
-  }
-
-  if (value.source === "shop" && phase === "shop" && value.offerIndex < offerCount) {
-    return { card, cost: value.cost, source: "shop", offerIndex: value.offerIndex };
-  }
-
-  return null;
+  return card === null ? null : { card, cost: value.cost, offerIndex: value.offerIndex };
 }
 
 function parseLoadout(value: unknown, unlockedSlots: number): Loadout | null {
@@ -389,7 +347,7 @@ export function deserializeGame(raw: unknown): Game | null {
 
   const stage = saved.stage;
 
-  // the stage matches the screen: a cleared stage waits at the reward or the shop
+  // the stage matches the screen: a cleared stage waits at the shop
   const stageIsOver = stage.status === "cleared" || stage.status === "failed";
 
   if (phase === "stage" ? stageIsOver : stage.status !== "cleared") {
@@ -397,17 +355,16 @@ export function deserializeGame(raw: unknown): Game | null {
   }
 
   const loadout = parseLoadout(saved.loadout, saved.unlockedSlots);
-  const rewardOptions = parseList(saved.rewardOptions, parseReward);
   const shopOffers = parseList(saved.shopOffers, parseOffer);
 
-  if (loadout === null || rewardOptions === null || shopOffers === null) {
+  if (loadout === null || shopOffers === null) {
     return null;
   }
 
   const pendingCard =
     saved.pendingCard === null
       ? null
-      : parsePending(saved.pendingCard, phase, rewardOptions.length, shopOffers.length);
+      : parsePending(saved.pendingCard, phase, shopOffers.length);
 
   if (saved.pendingCard !== null && pendingCard === null) {
     return null;
@@ -439,7 +396,6 @@ export function deserializeGame(raw: unknown): Game | null {
     deck: saved.deck,
     gold: saved.gold,
     stage,
-    rewardOptions,
     shopOffers,
     pendingCard,
     selectedSlot,

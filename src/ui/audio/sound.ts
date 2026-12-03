@@ -13,7 +13,7 @@ export type SoundName =
   | "lost" // the run is lost
   | "tap" // a light tap: tabs, selecting a slot, popup buttons
   | "coin" // buying or selling
-  | "place"; // a card is placed, or a reward is taken
+  | "place"; // a card is placed
 
 type Tone = {
   freq: number, // Hz at the start

@@ -16,7 +16,6 @@ export type UiState = {
   menuOpen: boolean, // the player panel's menu
   activeTab: TabName, // the selected tab of the stage screen
   shopTab: ShopTab, // the selected tab of the shop
-  confirmReward: number | null, // index of the card reward waiting for a Yes or No
   pickElement: string | null, // the element selected on the pick screen (null = the first one)
   startingLoadoutOpen: boolean, // the starting loadout popup, shown over the first stage of a run
 };

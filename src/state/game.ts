@@ -11,15 +11,13 @@ import {
 import { pickRandom, randomInteger } from "../core/rng";
 import { describeRule, getChannelRules } from "../core/rules";
 import {
-  applyDeckReward,
-  createRewardOptions,
+  addNumberCard,
   createShopOffers,
-  describeReward,
   placeCard,
-  removeUnstableCard,
+  removeLowestNumberCard,
   stageClearGold,
 } from "../core/run";
-import type { RewardOption, ShopOffer } from "../core/run";
+import type { ShopOffer } from "../core/run";
 import type {
   Card,
   ChannelCard,
@@ -44,21 +42,18 @@ import {
 import {
   DEFAULT_CHANNEL_RULES,
   SELL_CARD_PRICE,
-  SKIP_REWARD_GOLD,
   STARTING_UNLOCKED_SLOTS,
 } from "../data/tuning";
 import { loadSavedGame, persistGame } from "./save-storage";
 
 // "pick": choosing the starting element, "stage": playing a stage,
-// "reward": picking a reward after a stage, "shop": spending gold before the next stage,
-// "lost": a stage was failed
-export type Phase = "pick" | "stage" | "reward" | "shop" | "lost";
+// "shop": spending gold before the next stage, "lost": a stage was failed
+export type Phase = "pick" | "stage" | "shop" | "lost";
 
-// a card the player has taken (or is buying) and still has to place in a slot
+// a card the player is buying and still has to place in a slot
 export type PendingCard = {
   card: Card;
-  cost: number;                  // gold to pay when it is placed (0 for a reward)
-  source: "reward" | "shop";
+  cost: number;                  // gold to pay when it is placed
   offerIndex: number;
 };
 
@@ -74,7 +69,6 @@ export type Game = {
   deck: ChannelCard[];           // the run's channel deck; each stage starts from it
   gold: number;
   stage: StageState | null;      // null while picking the element
-  rewardOptions: RewardOption[];
   shopOffers: ShopOffer[];
   pendingCard: PendingCard | null;
   selectedSlot: number | null;   // first slot chosen for a swap
@@ -112,7 +106,6 @@ export function createGame(seed: number): Game {
     deck: createStartingDeck(),
     gold: 0,
     stage: null,
-    rewardOptions: [],
     shopOffers: [],
     pendingCard: null,
     selectedSlot: null,
@@ -271,7 +264,7 @@ export function applyReroll(game: Game, seed: number): Game {
   return applyPick(createGame(seed), game.element.id);
 }
 
-// the shop opens after the reward pick (or after skipping it)
+// the shop opens after every cleared stage, the boss included
 function enterShop(game: Game): Game {
   const shop = createShopOffers(
     game.loadout,
@@ -287,7 +280,6 @@ function enterShop(game: Game): Game {
     phase: "shop",
     seed: shop.seed,
     shopOffers: shop.offers,
-    rewardOptions: [],
     pendingCard: null,
     selectedSlot: null,
     log: [...game.log, `You enter the shop with ${game.gold} gold.`],
@@ -359,19 +351,15 @@ function releaseStage(game: Game): Game {
       });
     }
 
-    // a cleared stage offers a reward pick; the rng continues from the stage
-    const rewards = createRewardOptions(game.loadout, game.deck, MODIFIERS, ITEMS, stage.seed);
+    // every cleared stage opens the shop; gold is the only way to grow the run
+    lines.push(`${stage.name} is down. You earn ${earned} gold.`);
 
-    lines.push(`${stage.name} is down. You earn ${earned} gold.`, "Choose a reward.");
-
-    return {
+    return enterShop({
       ...next,
-      phase: "reward",
       gold: game.gold + earned,
-      seed: rewards.seed,
-      rewardOptions: rewards.options,
+      seed: stage.seed,
       log: [...game.log, ...lines],
-    };
+    });
   }
 
   return { ...next, log: [...game.log, ...lines] };
@@ -409,57 +397,6 @@ export function applyDraw(game: Game): Game {
   return next.stage !== null && shouldAutoRelease(next.stage, rules) ? releaseStage(next) : next;
 }
 
-// reward pick: a card fills the first empty unlocked slot, or waits for slot selection if none is empty
-export function applyChooseReward(game: Game, index: number): Game {
-  if (game.phase !== "reward" || game.pendingCard !== null) {
-    return game;
-  }
-
-  const option = game.rewardOptions[index];
-
-  if (option === undefined) {
-    return game;
-  }
-
-  if (option.kind === "card") {
-    const pendingGame: Game = {
-      ...game,
-      pendingCard: { card: option.card, cost: 0, source: "reward", offerIndex: index },
-      selectedSlot: null,
-    };
-    const emptySlot = game.loadout.findIndex(
-      (card, slot) => slot < game.unlockedSlots && card === null,
-    );
-
-    return emptySlot === -1
-      ? {
-          ...pendingGame,
-          log: [...game.log, `Choose a slot for ${option.card.name}.`],
-        }
-      : applyPlaceCard(pendingGame, emptySlot);
-  }
-
-  const deck = applyDeckReward(game.deck, option);
-
-  return enterShop({
-    ...game,
-    deck,
-    log: [...game.log, `Reward: ${describeReward(option)}.`],
-  });
-}
-
-export function applySkipReward(game: Game): Game {
-  if (game.phase !== "reward" || game.pendingCard !== null) {
-    return game;
-  }
-
-  return enterShop({
-    ...game,
-    gold: game.gold + SKIP_REWARD_GOLD,
-    log: [...game.log, `You skip the reward and take ${SKIP_REWARD_GOLD} gold.`],
-  });
-}
-
 // buying: a card needs a slot, so it waits as a pending card; other offers happen at once
 export function applyBuy(game: Game, index: number): Game {
   if (game.phase !== "shop" || game.pendingCard !== null) {
@@ -478,18 +415,27 @@ export function applyBuy(game: Game, index: number): Game {
     case "card":
       return {
         ...game,
-        pendingCard: { card: offer.card, cost: offer.price, source: "shop", offerIndex: index },
+        pendingCard: { card: offer.card, cost: offer.price, offerIndex: index },
         selectedSlot: null,
         log: [...game.log, `Choose a slot for ${offer.card.name} (${offer.price} gold).`],
       };
 
-    case "removeUnstable":
+    case "addNumber":
       return {
         ...game,
-        deck: removeUnstableCard(game.deck),
+        deck: addNumberCard(game.deck, offer.value),
         gold: game.gold - offer.price,
         shopOffers: remaining,
-        log: [...game.log, `You remove an Unstable card from your deck for ${offer.price} gold.`],
+        log: [...game.log, `You add a ${offer.value} card to your deck for ${offer.price} gold.`],
+      };
+
+    case "removeLowestNumber":
+      return {
+        ...game,
+        deck: removeLowestNumberCard(game.deck),
+        gold: game.gold - offer.price,
+        shopOffers: remaining,
+        log: [...game.log, `You remove your lowest number card for ${offer.price} gold.`],
       };
 
     case "unlockSlot":
@@ -556,22 +502,14 @@ function applyPlaceCard(game: Game, slot: number): Game {
   const placed = placeCard(game.loadout, pending.card, slot, game.unlockedSlots);
   const replaced = placed.replaced ? ` (replacing ${placed.replaced.name})` : "";
 
-  const next: Game = {
+  return {
     ...game,
     loadout: placed.loadout,
     pendingCard: null,
     selectedSlot: null,
+    gold: game.gold - pending.cost,
+    shopOffers: game.shopOffers.filter((_, i) => i !== pending.offerIndex),
     log: [...game.log, `Placed ${pending.card.name} in slot ${slot + 1}${replaced}.`],
-  };
-
-  if (pending.source === "reward") {
-    return enterShop(next);
-  }
-
-  return {
-    ...next,
-    gold: next.gold - pending.cost,
-    shopOffers: next.shopOffers.filter((_, i) => i !== pending.offerIndex),
   };
 }
 
@@ -614,7 +552,6 @@ export function applyNextStage(game: Game): Game {
 export function applySelectSlot(game: Game, index: number): Game {
   const reordering =
     (game.phase === "stage" && game.stage !== null && game.stage.channel.length === 0) ||
-    game.phase === "reward" ||
     game.phase === "shop";
 
   if (!reordering || index < 0 || index >= game.unlockedSlots) {
@@ -706,14 +643,6 @@ export function draw(): void {
 
 export function release(): void {
   update(applyRelease(current));
-}
-
-export function chooseReward(index: number): void {
-  update(applyChooseReward(current, index));
-}
-
-export function skipReward(): void {
-  update(applySkipReward(current));
 }
 
 export function buy(index: number): void {

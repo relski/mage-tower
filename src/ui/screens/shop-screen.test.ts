@@ -11,7 +11,6 @@ const ui: UiState = {
   menuOpen: false,
   activeTab: "enemy",
   shopTab: "buy",
-  confirmReward: null,
   pickElement: null,
   startingLoadoutOpen: false,
 };

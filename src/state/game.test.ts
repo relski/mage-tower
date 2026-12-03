@@ -12,11 +12,10 @@ import {
   MOB_POOL,
   MOBS_PER_ROUND,
 } from "../data/stages/rounds";
-import { SELL_CARD_PRICE, SKIP_REWARD_GOLD, STARTING_UNLOCKED_SLOTS } from "../data/tuning";
+import { SELL_CARD_PRICE, STARTING_UNLOCKED_SLOTS } from "../data/tuning";
 import {
   applyBuy,
   applyCancelPending,
-  applyChooseReward,
   applyDraw,
   applyNextStage,
   applyPick,
@@ -24,7 +23,6 @@ import {
   applyReroll,
   applySellCard,
   applySelectSlot,
-  applySkipReward,
   createGame,
   rulesFor,
 } from "./game";
@@ -42,20 +40,6 @@ function stageGame(
   return { ...applyPick(createGame(1), "fire"), loadout, stage, stageIndex, element };
 }
 
-// a game waiting at the reward screen
-function rewardGame(overrides: Partial<Game> = {}): Game {
-  return {
-    ...stageGame(makeState({ status: "cleared" })),
-    phase: "reward",
-    gold: 0,
-    rewardOptions: [
-      { kind: "card", card: hex },
-      { kind: "addNumber", value: 9 },
-    ],
-    ...overrides,
-  };
-}
-
 // a game waiting in the shop
 function shopGame(overrides: Partial<Game> = {}): Game {
   return {
@@ -64,7 +48,8 @@ function shopGame(overrides: Partial<Game> = {}): Game {
     gold: 100,
     shopOffers: [
       { kind: "card", card: hex, price: 20 },
-      { kind: "removeUnstable", price: 15 },
+      { kind: "addNumber", value: 9, price: 20 },
+      { kind: "removeLowestNumber", price: 15 },
       { kind: "unlockSlot", slot: STARTING_UNLOCKED_SLOTS, price: 25 },
     ],
     ...overrides,
@@ -229,14 +214,14 @@ describe("clearing and failing stages", () => {
     return applyRelease(next);
   };
 
-  it("clearing a stage pays gold and opens the reward screen", () => {
+  it("clearing a stage pays gold and opens the shop", () => {
     const game = drawThree(
       stageGame(makeState({ targetHp: 84, drawPile: [num(5), unstable, num(3)] })),
     );
 
-    expect(game.phase).toBe("reward");
+    expect(game.phase).toBe("shop");
     expect(game.gold).toBe(stageClearGold(3));
-    expect(game.rewardOptions).toHaveLength(3);
+    expect(game.shopOffers.length).toBeGreaterThan(0);
     expect(game.log.some((line) => line.includes("gold"))).toBe(true);
   });
 
@@ -281,97 +266,18 @@ describe("clearing and failing stages", () => {
   });
 });
 
-describe("the reward screen", () => {
-  it("choosing a card fills the first empty unlocked slot and opens the shop", () => {
-    const placed = applyChooseReward(rewardGame({ unlockedSlots: 3 }), 0);
-
-    expect(placed.loadout[2]).toBe(hex);
-    expect(placed.pendingCard).toBe(null);
-    expect(placed.phase).toBe("shop");
-    expect(placed.shopOffers.length).toBeGreaterThan(0);
-    expect(placed.log.some((line) => line.includes("Placed Hex in slot 3"))).toBe(true);
-  });
-
-  it("holds a card for slot selection when no unlocked slot is empty", () => {
-    const fullLoadout = rewardGame({
-      loadout: [crackedStaff, pierce, crackedStaff, null, null],
-    });
-    const holding = applyChooseReward(fullLoadout, 0);
-
-    expect(holding.pendingCard?.card).toBe(hex);
-    expect(holding.phase).toBe("reward");
-
-    const placed = applySelectSlot(holding, 1);
-
-    expect(placed.loadout[1]).toBe(hex);
-    expect(placed.pendingCard).toBe(null);
-    expect(placed.phase).toBe("shop");
-    expect(placed.shopOffers.length).toBeGreaterThan(0);
-    expect(placed.log.some((line) => line.includes("replacing Pierce"))).toBe(true);
-  });
-
-  it("choosing a deck change applies it and opens the shop", () => {
-    const game = applyChooseReward(rewardGame(), 1);
-
-    expect(game.deck).toHaveLength(21);
-    expect(game.deck.at(-1)).toEqual(num(9));
-    expect(game.phase).toBe("shop");
-  });
-
-  it("skipping gives gold and opens the shop", () => {
-    const game = applySkipReward(rewardGame({ gold: 5 }));
-
-    expect(game.gold).toBe(5 + SKIP_REWARD_GOLD);
-    expect(game.phase).toBe("shop");
-  });
-
-  it("a held card can be cancelled and another reward chosen", () => {
-    const holding = applyChooseReward(
-      rewardGame({ loadout: [crackedStaff, pierce, crackedStaff, null, null] }),
-      0,
-    );
-    const cancelled = applyCancelPending(holding);
-
-    expect(cancelled.pendingCard).toBe(null);
-    expect(cancelled.phase).toBe("reward");
-    expect(applyChooseReward(cancelled, 1).phase).toBe("shop");
-  });
-
-  it("does not take another reward while holding a card, or for a missing option", () => {
-    const holding = applyChooseReward(
-      rewardGame({ loadout: [crackedStaff, pierce, crackedStaff, null, null] }),
-      0,
-    );
-
-    expect(applyChooseReward(holding, 1)).toBe(holding);
-    expect(applySkipReward(holding)).toBe(holding);
-    expect(applyChooseReward(rewardGame(), 7)).toEqual(rewardGame());
-  });
-
-  it("cannot place a card into a locked slot", () => {
-    const holding = applyChooseReward(
-      rewardGame({ loadout: [crackedStaff, pierce, crackedStaff, null, null] }),
-      0,
-    );
-
-    expect(applySelectSlot(holding, 2)).toBe(holding);
-    expect(applySelectSlot(holding, 3)).toBe(holding);
-    expect(applySelectSlot(holding, 4)).toBe(holding);
-  });
-});
-
 describe("the shop", () => {
   it("buying a card holds it, and paying happens when it is placed", () => {
     const holding = applyBuy(shopGame(), 0);
 
-    expect(holding.pendingCard).toEqual({ card: hex, cost: 20, source: "shop", offerIndex: 0 });
+    expect(holding.pendingCard).toEqual({ card: hex, cost: 20, offerIndex: 0 });
     expect(holding.gold).toBe(100);
 
     const placed = applySelectSlot(holding, 1);
 
     expect(placed.loadout[1]).toBe(hex);
     expect(placed.gold).toBe(80);
-    expect(placed.shopOffers).toHaveLength(2);
+    expect(placed.shopOffers).toHaveLength(3);
     expect(placed.phase).toBe("shop");
   });
 
@@ -410,21 +316,29 @@ describe("the shop", () => {
     expect(applySellCard(game, 0)).toBe(game);
   });
 
-  it("buying an Unstable removal changes the deck", () => {
+  it("buying a number card adds it to the deck", () => {
     const game = applyBuy(shopGame(), 1);
 
+    expect(game.deck).toHaveLength(21);
+    expect(game.deck.at(-1)).toEqual(num(9));
+    expect(game.gold).toBe(80);
+    expect(game.shopOffers).toHaveLength(3);
+  });
+
+  it("buying the lowest-number removal shrinks the deck", () => {
+    const game = applyBuy(shopGame(), 2);
+
     expect(game.deck).toHaveLength(19);
-    expect(game.deck.filter((card) => card.kind === "unstable")).toHaveLength(5);
     expect(game.gold).toBe(85);
-    expect(game.shopOffers).toHaveLength(2);
+    expect(game.shopOffers).toHaveLength(3);
   });
 
   it("buying a slot unlock opens the next slot for cards", () => {
-    const game = applyBuy(shopGame(), 2);
+    const game = applyBuy(shopGame(), 3);
 
     expect(game.unlockedSlots).toBe(STARTING_UNLOCKED_SLOTS + 1);
     expect(game.gold).toBe(75);
-    expect(game.shopOffers).toHaveLength(2);
+    expect(game.shopOffers).toHaveLength(3);
     expect(applySelectSlot(game, STARTING_UNLOCKED_SLOTS).selectedSlot).toBe(STARTING_UNLOCKED_SLOTS);
   });
 
@@ -526,7 +440,6 @@ describe("applyReroll", () => {
 
     expect(applyReroll(pickScreen, 2)).toBe(pickScreen);
     expect(applyReroll(shop, 2)).toBe(shop);
-    expect(applyReroll(rewardGame(), 2).phase).toBe("reward");
   });
 });
 
@@ -686,8 +599,7 @@ describe("reordering the loadout", () => {
     expect(applySelectSlot(game, 0)).toBe(game);
   });
 
-  it("works on the reward and shop screens too, but not on a locked slot", () => {
-    expect(applySelectSlot(rewardGame(), 1).selectedSlot).toBe(1);
+  it("works on the shop screen too, but not on a locked slot", () => {
     expect(applySelectSlot(shopGame(), 1).selectedSlot).toBe(1);
     expect(applySelectSlot(shopGame(), 2).selectedSlot).toBe(null);
   });
@@ -714,9 +626,7 @@ describe("a whole run", () => {
       let game = applyPick(createGame(seed), "fire");
 
       for (let step = 0; step < 1000 && game.phase !== "lost"; step++) {
-        if (game.phase === "reward") {
-          game = applySkipReward(game);
-        } else if (game.phase === "shop") {
+        if (game.phase === "shop") {
           game = applyNextStage(game);
         } else if (game.stage !== null && game.stage.channel.length >= 3) {
           game = applyRelease(game);
@@ -729,15 +639,12 @@ describe("a whole run", () => {
     }
   });
 
-  it("can also be played taking rewards and buying in every shop", () => {
+  it("can also be played buying and cancelling in every shop", () => {
     let game = applyPick(createGame(5), "earth");
 
     for (let step = 0; step < 1000 && game.phase !== "lost"; step++) {
-      if (game.phase === "reward") {
-        // take the deck change (the last option) so no slot has to be chosen
-        game = applyChooseReward(game, game.rewardOptions.length - 1);
-      } else if (game.phase === "shop") {
-        game = applyCancelPending(applyBuy(game, game.shopOffers.length - 1));
+      if (game.phase === "shop") {
+        game = applyCancelPending(applyBuy(game, 0));
         game = applyNextStage(game);
       } else if (game.stage !== null && game.stage.channel.length >= 3) {
         game = applyRelease(game);
@@ -778,7 +685,7 @@ describe("the cast report for the UI replay", () => {
     const game = { ...stageGame(makeState({ channel: threeCards, targetHp: 50 })), gold: 3 };
     const released = applyRelease(game);
 
-    expect(released.phase).toBe("reward");
+    expect(released.phase).toBe("shop");
     expect(released.gold).toBeGreaterThan(3);
     expect(released.lastCast?.before.phase).toBe("stage");
     expect(released.lastCast?.before.gold).toBe(3);

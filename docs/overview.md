@@ -1,6 +1,6 @@
 # Mage Tower: Prototype Project Document
 
-Working title. Browser game, TypeScript, mobile-first. Draft v0.10, December 2, 2026.
+Working title. Browser game, TypeScript, mobile-first. Draft v0.11, December 3, 2026.
 
 Version history:
 
@@ -44,6 +44,15 @@ Version history:
   - The multiplier value in the channel panel pops (grows to about 1.6 times its size and shrinks back, in about a third of a second) each time it changes, which is every drawn card except one that a multiplier cap leaves unchanged. It does not pop again when the screen is only redrawn, and it is off for players who prefer reduced motion.
   - The shop's round progress row became a "Tower progression" panel with a title, four steps (Enemy 1, Enemy 2, Boss, Next Round) as icons (check, crown, lock or open lock) and a horizontal bar that fills as stages are cleared.
   - The Risks section uses a balance simulator run made after all of these changes (`npm run balance`, 60 seeds, 1,200 games with the mediocre bot).
+- v0.11 makes the shop the only way to grow a run:
+  - The reward pick is gone. Every cleared stage, the boss included, opens the shop; there is no screen between the stage and the shop.
+  - Modifiers and items can only be bought in the shop. Nothing gives a free card, and the shop is also the only place to change the channel deck.
+  - Removing Unstable cards is gone everywhere, in the shop and in the old reward list. Unstable cards are permanent once in the deck, so backfire risk is managed by deck size, draw depth and the Unstable-tolerant cards.
+  - The shop now sells a high number card (6 to 9) for 20 gold and removal of the lowest number card for 15 gold, so the channel deck can still be built in both directions.
+  - Saving moves to version 2: saved reward options are no longer read, and a held card now exists only in the shop.
+  - The simulator bot shops only, with no reward step.
+  - The first shop-only sample (`npm run balance -- sample --seeds 150`, 3,000 games) showed the expected cost of removing free cards: all play styles cleared 3.41 stages on average with Fire, 3.32 with Earth, 3.25 with Ice and 2.99 with Lightning (smart style: 6.55, 5.44, 5.25 and 4.63), and only 31% to 34% of runs that reached the first boss beat it.
+  - The economy was then tuned to soften the early game: a stage now pays 15 gold (was 10), and bosses have 400–500 HP (was 420–520). The same sample then cleared 4.40 stages with Fire, 4.40 with Earth, 3.91 with Lightning and 3.86 with Ice (smart style: 8.05, 7.44, 7.69 and 5.88). 38% to 45% of runs that reached the first boss beat it (50% to 65% smart). The mobs stay easy at 97% to 100%.
 
 ## 1. Pitch
 
@@ -74,7 +83,7 @@ Success criteria:
 - **Damage:** the running total that starts as power × multiplier, is built on by loadout cards, and is subtracted from enemy HP.
 - **Stage:** one enemy with HP. Cleared by dealing enough total damage within the cast limit.
 - **Round:** two mob stages and then a boss stage. A run is a series of rounds.
-- **Gold, reward, shop:** what a cleared stage gives and where it is spent (see Rewards and shop).
+- **Gold, shop:** a cleared stage pays gold, and the shop is where the gold is spent (see Gold and shop).
 
 ### Run start
 
@@ -106,13 +115,13 @@ A round has two mob stages and then the boss. Each mob stage picks a random mob 
 | Ghoul Crawler (long fight) | 290–330 | 30–40 | 5 | none |
 | Rusted Knight (tank) | 320–360 | 35–45 | 4 | none |
 | Shadow Wisp | 260–300 | 30–40 | 5 | half value above 6 |
-| Any boss (8 of them, see Boss rules) | 420–520 | 50–75 | 5 | one seeded random boss rule |
+| Any boss (8 of them, see Boss rules) | 400–500 | 50–75 | 5 | one seeded random boss rule |
 
 HP is rolled when each stage starts. Each later round adds a new seeded random increase from that enemy's growth range. Dealing damage equal to the enemy's HP before running out of casts clears the stage; running out of casts ends the run. Clearing the boss opens a shop; leaving it starts the next round at stage 1. HP ranges and growth values are placeholders to tune with playtests.
 
 ### Channel deck and casting
 
-**Starting channel deck (20 cards):** 14 number cards (two each of 1 to 7) and 6 Unstable cards. Unstable cards add no power. The deck belongs to the run: rewards and the shop change it, and every stage starts from the run's deck, shuffled.
+**Starting channel deck (20 cards):** 14 number cards (two each of 1 to 7) and 6 Unstable cards. Unstable cards add no power. The deck belongs to the run: the shop changes it, and every stage starts from the run's deck, shuffled. Unstable cards cannot be removed.
 
 **Each cast:**
 
@@ -212,7 +221,7 @@ All numbers are placeholders and live in data files.
 
 ### Boss rules
 
-When the boss stage starts, the seeded RNG picks a boss from the boss pool and, separately, one rule from the boss rule pool, so any boss can come with any rule. The rule is fixed for that stage and repeats when replaying the same seed, and it shows in the Enemy tab. For now the eight bosses (Tower Warden, Hollow Archmage, Brass Sentinel, Hexweaver, Briar Troll, Slumbering Titan, Ice Golem and Sigil Keeper) share the same numbers: 420–520 HP and 5 casts. The rule pool has ten rules:
+When the boss stage starts, the seeded RNG picks a boss from the boss pool and, separately, one rule from the boss rule pool, so any boss can come with any rule. The rule is fixed for that stage and repeats when replaying the same seed, and it shows in the Enemy tab. For now the eight bosses (Tower Warden, Hollow Archmage, Brass Sentinel, Hexweaver, Briar Troll, Slumbering Titan, Ice Golem and Sigil Keeper) share the same numbers: 400–500 HP and 5 casts. The rule pool has ten rules:
 
 - **Multiplier cap:** the channel multiplier cannot go above ×2.
 - **Unstable limit change:** the channel backfires one Unstable card sooner.
@@ -225,29 +234,27 @@ When the boss stage starts, the seeded RNG picks a boss from the boss pool and, 
 - **Costly backfire:** a backfire uses up 2 casts instead of 1.
 - **Sealed slot:** the card in slot 1 does nothing, so put a weak card there before the fight.
 
-### Rewards and shop
+### Gold and shop
 
-**Gold.** Clearing a stage pays 10 gold plus 5 for every cast left over, the boss included.
+**Gold.** Clearing a stage pays 15 gold plus 5 for every cast left over, the boss included.
 
-**Reward pick.** After a stage that is not the boss, the player picks 1 of 3 options, or skips for 10 gold:
+**No reward pick.** A cleared stage gives gold and nothing else. The shop is the only way to gain a modifier or an item, change the channel deck, or unlock a slot.
 
-- a random modifier and a random item (preferring cards not already in the loadout), or
-- one change to the channel deck: add a number card (6 to 9), remove the lowest number card, or remove an Unstable card.
-
-Taking a modifier or item reward asks first, with a Yes or No popup. A confirmed card goes into the first empty unlocked slot. Only when every unlocked slot is full is it held until the player clicks a slot, and it replaces whatever is in that slot; the player can cancel and pick something else. The two starting slots are both full, so until the player unlocks slot 3, every card reward has to replace a card.
-
-**Shop.** After a normal-stage reward pick, and again after defeating the boss before the next round, the shop offers:
+**Shop.** Every cleared stage opens the shop, the boss included. The shop offers:
 
 | Offer | Price |
 | --- | --- |
-| A random modifier | 20 |
-| A random item | 20 |
-| Remove an Unstable card from the channel deck (only if the deck has one) | 15 |
+| A random modifier (preferring one not already in the loadout) | 20 |
+| A random item (preferring one not already in the loadout) | 20 |
+| Add a number card (6 to 9) to the channel deck | 20 |
+| Remove the lowest number card from the channel deck (only if the deck has one) | 15 |
 | Unlock slot 3, then slot 4, then slot 5 | 25, then 40, then 55 |
 
-Any modifier or item in an unlocked loadout slot can be sold in the shop for 5 gold; the element is never sellable. A bought card is paid for when it is placed in a slot. Leaving the shop starts the next stage, or starts stage 1 of the next round after the boss. The boss does not give a reward pick.
+Each offer can be bought once, and then leaves the shop. A bought modifier or item goes into an unlocked slot: it is held until the player clicks a slot, and it replaces whatever is in that slot; the player can cancel before paying. The two starting slots are both full, so until the player unlocks slot 3, every bought card has to replace a card.
 
-**Growth paths.** There are three ways to get stronger: the loadout (new cards, slot order and unlocked slots), the channel deck (numbers added or removed, fewer Unstable cards), and gold spent in the shop.
+Any modifier or item in an unlocked loadout slot can be sold in the shop for 5 gold; the element is never sellable. Removal of Unstable cards is not offered anywhere: the deck's Unstable cards are permanent, so a larger deck (more number cards) is the way to dilute them, and Unstable-tolerant effects are the way to live with them. Leaving the shop starts the next stage, or starts stage 1 of the next round after the boss.
+
+**Growth paths.** There are three ways to get stronger, all paid for with gold in the shop: the loadout (new cards, slot order and unlocked slots), the channel deck (a high number added or the lowest number removed), and selling cards to fund either.
 
 ### Reference casts (test cases)
 
@@ -269,7 +276,7 @@ These replace the v0.1 reference round, and they depend on Fire, Pierce and Crac
 - Starting channel deck of 20 cards (14 numbers, 6 Unstable)
 - Repeating rounds of 2 random mobs and then a random boss with one random special rule; enemy HP grows each round
 - Channel casting: draw, release, backfire, multiplier steps
-- Gold, reward picks after normal stages, a shop after each reward and boss, and slot unlocks
+- Gold, a shop after every cleared stage that is the only source of cards and deck changes, and slot unlocks
 - Sell any modifier or item in an unlocked loadout slot for 5 gold in the shop
 - Reorder loadout cards by clicking two slots
 - Autosave of the run in progress to localStorage, resumed when the page loads; an Abandon run button to start over
@@ -292,7 +299,7 @@ The stage screen is built for a portrait phone and must fit on one screen withou
 - **Tab section:** three tabs with icons over one content area that takes the remaining height:
   - *Combat log:* the newest 30 lines of the log, newest at the bottom.
   - *Enemy view:* the enemy image, its name, the round and stage, the HP meter with numbers, and the stage's rule when it has one.
-  - *Loadout:* the element on top (a card with its icon, name and description, not a slot and not tappable), then the unlocked slots in effect order, then the locked slots as one row. Tapping two slots swaps them. Every loadout card shows a small Modifier or Item badge (also on the reward and shop options).
+  - *Loadout:* the element on top (a card with its icon, name and description, not a slot and not tappable), then the unlocked slots in effect order, then the locked slots as one row. Tapping two slots swaps them. Every loadout card shows a small Modifier or Item badge (also on the shop options).
 - **Channel panel:** the draw pile and discard pile counts (with the Unstable cards left in the pile) at the top, the casts left as a row of magic circles (one per cast, and every released cast takes one away), the five card slots with the drawn cards, and the power and Unstable count.
 - **Draw and Release buttons** at the bottom.
 
@@ -300,22 +307,21 @@ The Enemy tab is the default. After every action (a draw or a release) and when 
 
 **Cast animation**
 
-When a cast is released, the Enemy tab plays it. The enemy picture shows the running damage total as a big number that pops at each step of the cast (the channel's power, then every card that changed the total, with a line saying what changed it). Then the enemy shakes and its HP meter drains by the damage dealt. The whole animation takes about three seconds. The screen stays on the stage until it ends, even when the cast clears the stage or ends the run, so the player sees the hit land before the reward, shop or lost screen appears. Draw, Release and the loadout slots are off while it plays, and a tap anywhere skips it. A backfire has no animation (the red channel panel shows instead), and for players who prefer reduced motion the animation is off completely. Each step of the cast has a sound that rises in pitch, and the hit, a cleared stage and a lost run have their own. The combat log always has every step as text.
+When a cast is released, the Enemy tab plays it. The enemy picture shows the running damage total as a big number that pops at each step of the cast (the channel's power, then every card that changed the total, with a line saying what changed it). Then the enemy shakes and its HP meter drains by the damage dealt. The whole animation takes about three seconds. The screen stays on the stage until it ends, even when the cast clears the stage or ends the run, so the player sees the hit land before the shop or lost screen appears. Draw, Release and the loadout slots are off while it plays, and a tap anywhere skips it. A backfire has no animation (the red channel panel shows instead), and for players who prefer reduced motion the animation is off completely. Each step of the cast has a sound that rises in pitch, and the hit, a cleared stage and a lost run have their own. The combat log always has every step as text.
 
 **Other screens**
 
-The pick, reward, shop and lost screens use the same one-screen layout, with no page scrolling, and the same cards and colors:
+The pick, shop and lost screens use the same one-screen layout, with no page scrolling, and the same cards and colors:
 
 - **Pick:** the four elements in one row, each a big icon over its name in the element's color. Tapping one selects it and shows its description under the row, and a Choose button pinned at the bottom starts the run. A popup then shows the starting loadout (the element, then the item and the modifier in the order they trigger), the run's seed, and two buttons: Start, and Re-roll, which starts a new seed with the same element.
-- **Reward:** the player panel (so gold is in view), the reward options, and the loadout. Skip for gold is pinned at the bottom. Choosing a modifier or item opens a Yes or No popup showing the card, and Yes puts it in the first empty unlocked slot. Only when every unlocked slot is full is the card held, with only the loadout left and the held card shown above the slots, so the player picks the slot to replace.
-- **Shop:** the player panel and three tabs (Buy, Sell, Loadout), with Next stage (or Begin Round) pinned at the bottom. A "Tower progression" panel (the round number, then Enemy 1, Enemy 2, Boss and Next Round as icons on a horizontal bar, each marked done, next or upcoming) sits above that button. A cleared step shows a check, the boss a crown, and the next round a lock that opens when the boss is beaten, and a green bar fills up to the last cleared step. Buying a card opens the Loadout tab to place it, and the shop goes back to Buy afterwards.
+- **Shop:** the player panel and three tabs (Buy, Sell, Loadout), with Next stage (or Begin Round) pinned at the bottom. A "Tower progression" panel (the round number, then Enemy 1, Enemy 2, Boss and Next Round as icons on a horizontal bar, each marked done, next or upcoming) sits above that button. A cleared step shows a check, the boss a crown, and the next round a lock that opens when the boss is beaten, and a green bar fills up to the last cleared step. The Buy tab lists the modifier, item, deck change and slot offers with their prices. Buying a card opens the Loadout tab to place it, and the shop goes back to Buy afterwards.
 - **Lost:** the stage screen with a panel saying where the run ended, and New game in place of Draw and Release.
 
 ## 5. Technical approach
 
 - **Language:** TypeScript.
 - **Platform:** browser, mobile-first (portrait layout, large tap targets).
-- **Structure:** a pure-logic game core with no UI dependencies (cards, channel, loadout, scoring, stage state, rewards, shop), and a separate UI layer. The core can then be unit-tested without rendering.
+- **Structure:** a pure-logic game core with no UI dependencies (cards, channel, loadout, scoring, stage state, shop), and a separate UI layer. The core can then be unit-tested without rendering.
 - **First UI:** a plain text UI in the page for fast feedback. Real UI and animation come after the loop feels good.
 - **Rendering:** DOM and CSS, since the game is mostly cards, text, and number animation.
 - **Tooling:** Vite for the dev server and build, Vitest for tests, a balance simulator (`npm run balance`), and GitHub Pages for hosting (a GitHub Actions workflow tests, builds and deploys on every push to `main`).
@@ -331,15 +337,15 @@ The pick, reward, shop and lost screens use the same one-screen layout, with no 
 - **StageConfig:** name, starting HP range, per-round HP growth range, casts and an optional stage rule. **StageRule:** one of the ten boss rules (see Boss rules).
 - **ChannelRules:** the effective Unstable limit, multiplier cap and half-value threshold for a stage (defaults, plus the element and loadout, plus the stage rule).
 - **Stage state:** name, rule, target HP, casts remaining, cast number, total damage, draw pile, discard pile, current channel, burn stacks, status, and the RNG seed.
-- **RewardOption and ShopOffer:** see Rewards and shop.
-- **Game:** the phase, the run's seed, round number, stage index, fixed element, loadout, unlocked slots, channel deck, gold, the current stage state, reward options, shop offers, a card waiting for a slot, the selected slot, and the log.
+- **ShopOffer:** see Gold and shop.
+- **Game:** the phase, the run's seed, round number, stage index, fixed element, loadout, unlocked slots, channel deck, gold, the current stage state, shop offers, a card waiting for a slot, the selected slot, and the log.
 
 ## 7. Milestones
 
 1. **Channel and scoring engine:** draw pile, multiplier, backfire, loadout scoring, and the reference casts passing as tests. *Done.*
 2. **Stage loop:** HP, cast limits, win and lose states, as a text UI. *Done.*
 3. **Elements and stages:** Fire, Ice, Lightning and Earth, the three-stage round, and a boss rule. *Done.*
-4. **Run flow:** rewards, deck changes, shop, and slot unlocks. *Done.*
+4. **Run flow:** shop-only growth, deck changes, and slot unlocks. *Done.*
 5. **Real UI:** mobile layout (the stage screen layout is fixed in Prototype scope), cast animation, and reordering.
 6. **Playtest and tune:** Unstable count, multiplier steps, HP, prices, and pacing.
 
@@ -348,13 +354,13 @@ The pick, reward, shop and lost screens use the same one-screen layout, with no 
 - **Tuning the gamble:** with too few Unstable cards or generous multipliers, drawing more is always right. With too many, it is never right. Simulations of the starting deck show the best stopping point is around 3 to 4 cards.
 - **Luck against skill:** a bad draw can fail a stage. Deck-building and tolerance effects need to give the player real control over the odds, or it will feel unfair.
 - **Loadout order may feel minor** next to the channel decision. Playtests should check that rearranging still matters.
-- **Balance:** multiplicative stacking can run away quickly, so stage HP must be tuned alongside card power. A simulation of every element, modifier and item combination (best fixed stopping strategy) gave average clear rates of about 78%, 60% and 46% for the three stages. That figure comes from an earlier simulation and has not been repeated since v0.10; the simulator figures in the bullets below are from the v0.10 run.
-- **Earth against the boss:** Earth was expected to be weakest against the ×2 multiplier cap, because its power comes from drawing deep. In the v0.10 simulator run the multiplier cap caused only 5% of boss deaths, tied for the lowest of the ten rules, and Earth was among the strongest elements (5.51 stages cleared on average over all play styles, level with Fire at 5.49, and 9.20 with the smart style), so the bot does not show the worry. A person who draws deeper than the bot may still feel it, so it should be playtested.
-- **Element first:** the element now triggers before the loadout cards. Fire's, Lightning's and Earth's flat damage is multiplied by the loadout's multipliers (stronger than before), while Ice's ×3 on every second cast multiplies only the channel and Ice's own +15, since the loadout's flat bonuses come after it (weaker than before). The v0.10 run of the balance simulator (`npm run balance`, 1,200 games) shows the elements close together over all play styles: Earth 5.51 stages cleared on average, Fire 5.49, Ice 5.20 and Lightning 4.59. With the smart style Fire leads (10.50), ahead of Earth (9.20), Lightning (7.85) and Ice (7.73). The last balance changes helped: Ice's change to +15 damage and ×3 on every 2nd cast lifted it from 3.61 to 5.20 over all styles, Fire's +8 burn bonus from 4.32 to 5.49, and Lightning's +24 damage from 3.76 to 4.59. Starting strength is Ice 358, Lightning 339, Fire 309 and Earth 308. Lightning is still last over all styles, by about 0.6 to 0.9 stages, which is near the margin of error (±0.6 to 0.7).
-- **Boss rule strength:** the ten rules are not equally hard, and every boss has the same HP. Silenced element may hit Fire and Lightning far harder than Earth, and Regeneration punishes slow builds. In the v0.10 simulator run Unstable limit −1 caused the most boss deaths (20%), then Silenced element (18%), Sealed slot (12%), Armor (11%) and Regeneration (10%), and Multiplier cap and Half first cast the fewest (5% each). No rule is an extreme outlier, though Unstable limit −1 and Silenced element together cause 38% of boss deaths. Bosses differ by luck although they share the same numbers: Hexweaver, Briar Troll and Ice Golem (8% of all runs each) end the most runs and Tower Warden (5%) the fewest. No mob ends more than 4% of runs.
-- **No free third slot:** with only two slots, every early reward and purchase replaces a card until slot 3 is bought for 25 gold, which competes with a 20-gold card. This could slow the early game too much, and needs playtesting. In a 30-seed what-if of the balance simulator, bringing the third slot back raised the chance of beating the first boss from 12% to 25%.
-- **Overall difficulty:** in the v0.10 simulator run (1,200 games with a mediocre bot) the mobs are easy and the first boss is the hardest point. At the starting loadout the bot beats every mob 93% to 100% of the time (Skeleton Guard and Rusted Knight are the hardest at 97% on average). 76% to 81% of runs reach the first boss, and 43% to 48% of those beat it (59% to 72% with the smart play style, with Earth the best and Ice and Lightning the worst at 59%). Runs end with 3.3 to 3.6 loadout cards. A person plays better than the bot, so the difficulty now looks reasonable for a first prototype, and the four elements are close enough to playtest as they are. The mobs are now very easy (97% to 100% on average), so they could take more HP.
-- **Run economy:** gold is about 25 per stage and a card costs 20, which allows roughly one purchase per shop. In the v0.10 simulator run the smart bot ended its runs with 32 to 52 gold unspent, so gold may not be the limit on growth. A simple bot that always releases after 3 cards wins only a few percent of runs, so difficulty and growth need a human playtest.
+- **Balance:** multiplicative stacking can run away quickly, so stage HP must be tuned alongside card power. A simulation of every element, modifier and item combination (best fixed stopping strategy) gave average clear rates of about 78%, 60% and 46% for the three stages. That figure comes from an earlier simulation and has not been repeated since v0.10; the simulator figures in the bullets below are from the v0.11 run.
+- **Earth against the boss:** Earth was expected to be weakest against the ×2 multiplier cap, because its power comes from drawing deep. In the shop-only sample the multiplier cap caused 8% of boss deaths, in the middle of the ten rules, and Earth was among the strongest elements over all play styles (4.40 stages cleared on average after the economy tuning, level with Fire, and 7.44 with the smart style), so the bot does not show the worry. A person who draws deeper than the bot may still feel it, so it should be playtested.
+- **Element first:** the element now triggers before the loadout cards. Fire's, Lightning's and Earth's flat damage is multiplied by the loadout's multipliers (stronger than before), while Ice's ×3 on every second cast multiplies only the channel and Ice's own +15, since the loadout's flat bonuses come after it (weaker than before). The tuned balance run (`npm run balance -- sample --seeds 150`, 3,000 games) shows Fire and Earth level over all play styles, at 4.40 stages cleared on average, ahead of Lightning (3.91) and Ice (3.86). With the smart style Fire leads (8.05), ahead of Lightning (7.69), Earth (7.44) and Ice (5.88). Starting strength is Ice 358, Lightning 339, Fire 309 and Earth 308. The gap between the best and worst element stays inside the margin, but Ice is now last with the smart style, so the bot does not single out Lightning any more.
+- **Boss rule strength:** the ten rules are not equally hard, and every boss has the same HP. Silenced element may hit Fire and Lightning far harder than Earth, and Regeneration punishes slow builds. In the shop-only sample before the economy tuning, Silenced element caused the most boss deaths (18%), then Unstable limit −1 (16%), Sealed slot (10%), Regeneration and Armor (9% each), and Half first cast and Costly backfire the fewest (7% each). No rule is an extreme outlier, though Silenced element and Unstable limit −1 together cause 34% of boss deaths. Bosses differ by luck although they share the same numbers: Tower Warden (11% of all runs) and Slumbering Titan (10%) end the most runs and Ice Golem (7%) the fewest. No mob ends more than 4% of runs.
+- **No free third slot:** with only two slots, every early purchase replaces a card until slot 3 is bought for 25 gold, which competes with a 20-gold card. This could slow the early game too much, and needs playtesting. In an earlier 30-seed what-if, before the shop-only change, bringing the third slot back raised the chance of beating the first boss from 12% to 25%.
+- **Overall difficulty:** in the tuned simulator run (3,000 games with a mediocre bot) the mobs are still easy and the first boss is still the wall, because free cards are gone. At the starting loadout the bot beats every mob 93% to 100% of the time (Rusted Knight, Skeleton Guard and Crystal Gargoyle are the hardest, at 97% on average). 78% to 79% of runs reach the first boss, and 38% to 45% of those beat it (50% to 65% with the smart play style, with Earth the best at 65% and Ice the worst at 50%). Runs end with 2.8 to 3.3 loadout cards. A person plays better than the bot, but the first boss still needs a human playtest.
+- **Run economy:** a stage pays 15 gold plus 5 per unused cast, and a card costs 20, which allows roughly one purchase per shop. In the tuned simulator run the smart bot ended its runs with 18 to 34 gold unspent, so gold is spent rather than hoarded; the limit on growth is surviving long enough to shop. A simple bot that always releases after 3 cards wins only a few percent of runs, so difficulty and growth need a human playtest.
 - **Text prototype limits:** a text UI can hide feel problems that animation would fix, and the reverse.
 
 ## 9. Decisions and rejected ideas
@@ -368,13 +374,13 @@ The pick, reward, shop and lost screens use the same one-screen layout, with no 
 - **Rounding:** scores round down after every multiplication.
 - **Seeded randomness:** all randomness goes through a seeded generator, and its state lives in the stage state, so runs and tests are repeatable.
 - **Auto-release:** the channel releases by itself at 5 cards or on a backfire. This rule lives in the core, not in the UI.
-- **Reward flow:** normal stages give a reward pick and shop; the boss gives no reward but opens a shop before the next round.
+- **Shop-only growth:** normal stages and the boss both open the shop, and nothing gives a free card or deck change. The shop is the only way to grow, so a run that cannot afford a useful purchase is stuck with its starting cards.
 - **Locked slots:** slots 3, 4 and 5 start locked and are unlocked with gold (25, 40, then 55). The free third slot was removed, so the starting loadout is only the random item and modifier.
 - **Re-roll at the start:** the starting loadout popup has a Re-roll button that starts a new run with a fresh seed and the same element, so the item, modifier and first enemy are rolled again. The seed shown in the popup changes, so the run it ends up with can still be repeated. It only works before the first draw, and it is unlimited and free for now; a limit or a cost can come later if players use it to fish for the best start.
-- **Reordering:** modifier and item slots can be swapped on the stage, reward and shop screens, but only while the channel is empty. The chosen element remains fixed outside the loadout.
+- **Reordering:** modifier and item slots can be swapped on the stage and shop screens, but only while the channel is empty. The chosen element remains fixed outside the loadout.
 - **Element trigger order:** the fixed element triggers first, before the loadout cards, so it never sits between two slots. Its flat damage is added before the loadout's multipliers, so the multipliers amplify it, and the reference casts did not change. Triggering it last was the alternative: the loadout's multipliers would not touch the element's damage, and Ice's ×3 on every third cast would multiply the whole total.
 - **Random boss and rule:** the boss of each round is picked at random from the boss pool, and its rule from the rule pool, both with the seeded RNG when the boss stage starts. The rule is not tied to a boss, so every boss can come with any of the ten rules, and the bosses share the same numbers for now. The pools and the balance need playtesting.
-- **Round progression:** defeating the boss opens a shop; leaving it starts another round. Each stage rolls its base HP and per-round growth from configured ranges, using the seeded RNG.
+- **Round progression:** every cleared stage opens the shop; leaving it starts the next stage, or another round after the boss. Each stage rolls its base HP and per-round growth from configured ranges, using the seeded RNG.
 - **Random enemies:** every mob stage of a round picks a random mob from one shared pool, using the seeded RNG each time the stage starts (the HP is rolled after it), and never the mob just fought. The last stage is the boss. The same seed repeats the same run. Mobs differ in HP, casts and, for three of them, a mild fixed rule (the multiplier cap or half value above a threshold), so a short fight favors burst builds and a long one favors slow builds. The mix means a round can be easy or hard by luck. The boss is picked from the boss pool the same way, and it can be the same boss as in the last round. All numbers are placeholders and have been through the balance simulator (see Risks).
 - **Draw pile reshuffle:** when a cast leaves fewer than 5 cards in the draw pile and the stage goes on, the discard pile is shuffled into it (seeded). Chosen over failing the stage or blocking the player, since small decks are a normal result of removing cards.
 - **Boss gold:** the boss pays the same gold as other stages, so gold earned in the boss fight can be spent in the shop that follows.

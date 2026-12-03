@@ -1,17 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   addNumberCard,
-  applyDeckReward,
-  createRewardOptions,
   createShopOffers,
   describeOffer,
-  describeReward,
   placeCard,
   removeLowestNumberCard,
-  removeUnstableCard,
   stageClearGold,
 } from "./run";
-import type { RewardOption } from "./run";
 import { num, unstable } from "./test-helpers";
 import type { Loadout } from "./types";
 import { SLOT_COUNT } from "./loadout";
@@ -20,9 +15,10 @@ import { ITEMS, crackedStaff } from "../data/cards/items";
 import { MODIFIERS, pierce } from "../data/cards/modifiers";
 import { createStartingDeck } from "../data/channel-deck";
 import {
+  ADD_NUMBER_PRICE,
   CARD_PRICE,
-  REMOVE_UNSTABLE_PRICE,
-  REWARD_NUMBER_VALUES,
+  NUMBER_CARD_VALUES,
+  REMOVE_LOWEST_PRICE,
   SLOT_UNLOCK_PRICES,
   STAGE_CLEAR_GOLD,
   STARTING_UNLOCKED_SLOTS,
@@ -53,16 +49,6 @@ describe("channel deck changes", () => {
     expect(deck).toEqual(before);
   });
 
-  it("removeUnstableCard removes exactly one Unstable card", () => {
-    const next = removeUnstableCard([num(1), unstable, unstable, num(2)]);
-
-    expect(next).toEqual([num(1), unstable, num(2)]);
-  });
-
-  it("removeUnstableCard throws when the deck has none", () => {
-    expect(() => removeUnstableCard([num(1), num(2)])).toThrow();
-  });
-
   it("removeLowestNumberCard removes one copy of the lowest number", () => {
     const next = removeLowestNumberCard([num(3), num(1), unstable, num(1), num(2)]);
 
@@ -72,85 +58,10 @@ describe("channel deck changes", () => {
   it("removeLowestNumberCard throws when the deck has no number card", () => {
     expect(() => removeLowestNumberCard([unstable])).toThrow();
   });
-
-  it("applyDeckReward applies the right change and rejects card rewards", () => {
-    expect(applyDeckReward([num(1)], { kind: "addNumber", value: 7 })).toEqual([num(1), num(7)]);
-    expect(applyDeckReward([unstable, num(1)], { kind: "removeUnstable" })).toEqual([num(1)]);
-    expect(applyDeckReward([num(2), num(1)], { kind: "removeLowestNumber" })).toEqual([num(2)]);
-    expect(() => applyDeckReward([num(1)], { kind: "card", card: fire })).toThrow();
-  });
-});
-
-describe("createRewardOptions", () => {
-  it("offers a modifier, an item and one deck change", () => {
-    const { options } = createRewardOptions(loadout, deck, MODIFIERS, ITEMS, 123);
-
-    expect(options).toHaveLength(3);
-    expect(options[0]?.kind).toBe("card");
-    expect(options[1]?.kind).toBe("card");
-    expect(options[0]?.kind === "card" && options[0].card.type).toBe("modifier");
-    expect(options[1]?.kind === "card" && options[1].card.type).toBe("item");
-    expect(["addNumber", "removeUnstable", "removeLowestNumber"]).toContain(options[2]?.kind);
-  });
-
-  it("is repeatable for the same seed and returns the next seed", () => {
-    const a = createRewardOptions(loadout, deck, MODIFIERS, ITEMS, 123);
-    const b = createRewardOptions(loadout, deck, MODIFIERS, ITEMS, 123);
-
-    expect(a).toEqual(b);
-    expect(a.seed).not.toBe(123);
-  });
-
-  it("does not offer cards the loadout already holds", () => {
-    for (let seed = 1; seed <= 100; seed++) {
-      const { options } = createRewardOptions(loadout, deck, MODIFIERS, ITEMS, seed);
-      const [modifier, item] = options;
-
-      expect(modifier?.kind === "card" && modifier.card.id).not.toBe("pierce");
-      expect(item?.kind === "card" && item.card.id).not.toBe("cracked_staff");
-    }
-  });
-
-  it("falls back to the whole pool when every card is already held", () => {
-    const { options } = createRewardOptions(loadout, deck, [pierce], [crackedStaff], 5);
-
-    expect(options[0]?.kind === "card" && options[0].card.id).toBe("pierce");
-    expect(options[1]?.kind === "card" && options[1].card.id).toBe("cracked_staff");
-  });
-
-  it("only offers removing an Unstable card when the deck has one", () => {
-    const numbersOnly = [num(1), num(2), num(3)];
-
-    for (let seed = 1; seed <= 100; seed++) {
-      const { options } = createRewardOptions(loadout, numbersOnly, MODIFIERS, ITEMS, seed);
-
-      expect(options[2]?.kind).not.toBe("removeUnstable");
-    }
-  });
-
-  it("can offer every kind of deck change over many seeds", () => {
-    const kinds = new Set<string>();
-
-    for (let seed = 1; seed <= 200; seed++) {
-      kinds.add(createRewardOptions(loadout, deck, MODIFIERS, ITEMS, seed).options[2]?.kind ?? "");
-    }
-
-    expect(kinds.size).toBe(3);
-  });
-
-  it("only adds number cards from the reward values", () => {
-    for (let seed = 1; seed <= 200; seed++) {
-      const option = createRewardOptions(loadout, deck, MODIFIERS, ITEMS, seed).options[2];
-
-      if (option?.kind === "addNumber") {
-        expect([...REWARD_NUMBER_VALUES]).toContain(option.value);
-      }
-    }
-  });
 });
 
 describe("createShopOffers", () => {
-  it("offers a modifier, an item, removing an Unstable card and the next slot", () => {
+  it("offers a modifier, an item, two deck changes and the next slot", () => {
     const { offers } = createShopOffers(
       loadout,
       STARTING_UNLOCKED_SLOTS,
@@ -160,17 +71,30 @@ describe("createShopOffers", () => {
       123,
     );
 
-    expect(offers).toHaveLength(4);
+    expect(offers).toHaveLength(5);
     expect(offers[0]?.kind).toBe("card");
     expect(offers[0]?.price).toBe(CARD_PRICE);
     expect(offers[1]?.kind).toBe("card");
     expect(offers[1]?.price).toBe(CARD_PRICE);
-    expect(offers[2]).toEqual({ kind: "removeUnstable", price: REMOVE_UNSTABLE_PRICE });
-    expect(offers[3]).toEqual({
+    expect(offers[2]?.kind).toBe("addNumber");
+    expect(offers[2]?.price).toBe(ADD_NUMBER_PRICE);
+    expect(offers[3]).toEqual({ kind: "removeLowestNumber", price: REMOVE_LOWEST_PRICE });
+    expect(offers[4]).toEqual({
       kind: "unlockSlot",
       slot: STARTING_UNLOCKED_SLOTS,
       price: SLOT_UNLOCK_PRICES[0],
     });
+  });
+
+  it("only adds number cards from the configured values", () => {
+    const { offers } = createShopOffers(loadout, 3, deck, MODIFIERS, ITEMS, 123);
+    const add = offers.find((offer) => offer.kind === "addNumber");
+
+    if (add?.kind !== "addNumber") {
+      throw new Error("The shop did not offer a number card");
+    }
+
+    expect([...NUMBER_CARD_VALUES]).toContain(add.value);
   });
 
   it("prices each later slot unlock separately", () => {
@@ -191,16 +115,34 @@ describe("createShopOffers", () => {
     expect(offers.some((offer) => offer.kind === "unlockSlot")).toBe(false);
   });
 
-  it("offers no Unstable removal when the deck has none", () => {
-    const { offers } = createShopOffers(loadout, 3, [num(1)], MODIFIERS, ITEMS, 123);
+  it("offers no lowest-number removal when the deck has no number", () => {
+    const { offers } = createShopOffers(loadout, 3, [unstable], MODIFIERS, ITEMS, 123);
 
-    expect(offers.some((offer) => offer.kind === "removeUnstable")).toBe(false);
+    expect(offers.some((offer) => offer.kind === "removeLowestNumber")).toBe(false);
   });
 
-  it("is repeatable for the same seed", () => {
-    expect(createShopOffers(loadout, 3, deck, MODIFIERS, ITEMS, 9)).toEqual(
-      createShopOffers(loadout, 3, deck, MODIFIERS, ITEMS, 9),
-    );
+  it("does not offer cards the loadout already holds", () => {
+    for (let seed = 1; seed <= 100; seed++) {
+      const { offers } = createShopOffers(loadout, 3, deck, MODIFIERS, ITEMS, seed);
+
+      expect(offers[0]?.kind === "card" && offers[0].card.id).not.toBe("pierce");
+      expect(offers[1]?.kind === "card" && offers[1].card.id).not.toBe("cracked_staff");
+    }
+  });
+
+  it("falls back to the whole pool when every card is already held", () => {
+    const { offers } = createShopOffers(loadout, 3, deck, [pierce], [crackedStaff], 5);
+
+    expect(offers[0]?.kind === "card" && offers[0].card.id).toBe("pierce");
+    expect(offers[1]?.kind === "card" && offers[1].card.id).toBe("cracked_staff");
+  });
+
+  it("is repeatable for the same seed and returns the next seed", () => {
+    const a = createShopOffers(loadout, 3, deck, MODIFIERS, ITEMS, 9);
+    const b = createShopOffers(loadout, 3, deck, MODIFIERS, ITEMS, 9);
+
+    expect(a).toEqual(b);
+    expect(a.seed).not.toBe(9);
   });
 });
 
@@ -238,27 +180,19 @@ describe("placeCard", () => {
   });
 });
 
-describe("describeReward and describeOffer", () => {
+describe("describeOffer", () => {
   it("describes every kind", () => {
-    const options: RewardOption[] = [
-      { kind: "card", card: pierce },
-      { kind: "addNumber", value: 8 },
-      { kind: "removeUnstable" },
-      { kind: "removeLowestNumber" },
-    ];
-
-    expect(options.map(describeReward)).toEqual([
-      "Pierce: ×1.5 on every cast",
-      "Add a 8 card to your channel deck",
-      "Remove an Unstable card from your channel deck",
-      "Remove your lowest number card from your channel deck",
-    ]);
-    expect(describeOffer({ kind: "unlockSlot", slot: 3, price: 25 })).toBe("Unlock loadout slot 4");
-    expect(describeOffer({ kind: "removeUnstable", price: 15 })).toBe(
-      "Remove an Unstable card from your channel deck",
-    );
     expect(describeOffer({ kind: "card", card: pierce, price: 20 })).toBe(
       "Pierce: ×1.5 on every cast",
+    );
+    expect(describeOffer({ kind: "addNumber", value: 8, price: 20 })).toBe(
+      "Add a 8 card to your channel deck",
+    );
+    expect(describeOffer({ kind: "removeLowestNumber", price: 15 })).toBe(
+      "Remove your lowest number card from your channel deck",
+    );
+    expect(describeOffer({ kind: "unlockSlot", slot: 3, price: 25 })).toBe(
+      "Unlock loadout slot 4",
     );
   });
 });

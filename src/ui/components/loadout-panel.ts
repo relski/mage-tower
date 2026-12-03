@@ -65,7 +65,6 @@ export function loadoutPanel(game: Game, { locked = false }: LoadoutOptions = {}
     !locked &&
     (pending !== null ||
       (game.phase === "stage" && game.stage !== null && game.stage.channel.length === 0) ||
-      game.phase === "reward" ||
       game.phase === "shop");
 
   const rows: string[] = [elementCard(game)];

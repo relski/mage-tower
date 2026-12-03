@@ -19,12 +19,12 @@ export const DEFAULT_CHANNEL_RULES: ChannelRules = {
 };
 
 // gold, prices and slots (placeholders, tune with playtests)
-export const STAGE_CLEAR_GOLD = 10;
+export const STAGE_CLEAR_GOLD = 15;
 export const UNUSED_CAST_GOLD = 5;       // extra gold for each cast left over when a stage is cleared
-export const SKIP_REWARD_GOLD = 10;      // gold for skipping the reward pick
 export const CARD_PRICE = 20;            // price of a modifier or item in the shop
 export const SELL_CARD_PRICE = 5;
-export const REMOVE_UNSTABLE_PRICE = 15;
+export const ADD_NUMBER_PRICE = 20;      // price of adding a high number card to the channel deck
+export const REMOVE_LOWEST_PRICE = 15;   // price of removing the lowest number card from the deck
 
 // The loadout starts with two unlocked slots (the random item and modifier); the other three
 // are unlocked in the shop.
@@ -32,5 +32,5 @@ export const STARTING_UNLOCKED_SLOTS = 2;
 // price to unlock slot 3, then slot 4, then slot 5
 export const SLOT_UNLOCK_PRICES = [25, 40, 55] as const;
 
-// values a reward can add to the channel deck as a new number card
-export const REWARD_NUMBER_VALUES = [6, 7, 8, 9] as const;
+// values the shop can add to the channel deck as a new number card
+export const NUMBER_CARD_VALUES = [6, 7, 8, 9] as const;

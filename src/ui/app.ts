@@ -2,7 +2,6 @@ import type { ChannelCard } from "../core/types";
 import {
   buy,
   cancelPending,
-  chooseReward,
   draw,
   getGame,
   nextStage,
@@ -12,7 +11,6 @@ import {
   restart,
   selectSlot,
   sellCard,
-  skipReward,
   subscribe,
 } from "../state/game";
 import type { CastReport, Game } from "../state/game";
@@ -26,7 +24,6 @@ import { startingLoadoutPopup } from "./components/start-popup";
 import { DEFAULT_TAB, isTabName } from "./components/tab-section";
 import type { TabName } from "./components/tab-section";
 import { pickScreen } from "./screens/pick-screen";
-import { rewardScreen } from "./screens/reward-screen";
 import { DEFAULT_SHOP_TAB, isShopTab, shopScreen } from "./screens/shop-screen";
 import type { ShopTab } from "./screens/shop-screen";
 import { stageScreen } from "./screens/stage-screen";
@@ -44,8 +41,6 @@ function view(game: Game, ui: UiState): string {
 
   if (game.stage === null) {
     screen = pickScreen(game, ui);
-  } else if (game.phase === "reward") {
-    screen = rewardScreen(game, game.stage, ui);
   } else if (game.phase === "shop") {
     screen = shopScreen(game, ui);
   } else {
@@ -66,8 +61,6 @@ export function mountApp(root: HTMLElement): void {
   let backfirePreview: readonly ChannelCard[] | null = null;
   let backfireTimeout: number | null = null;
   let menuOpen = false;
-  // The card reward waiting for a Yes or No in the confirmation popup (an index into the reward options).
-  let confirmReward: number | null = null;
   // The element selected on the pick screen (null shows the first one as selected).
   let pickElement: string | null = null;
   // The starting loadout popup, shown over the first stage after the element is chosen.
@@ -199,7 +192,6 @@ export function mountApp(root: HTMLElement): void {
       menuOpen,
       activeTab,
       shopTab,
-      confirmReward,
       pickElement,
       startingLoadoutOpen,
     });
@@ -353,40 +345,6 @@ export function mountApp(root: HTMLElement): void {
         activeTab = DEFAULT_TAB;
         release();
         break;
-      case "reward": {
-        const index = Number(button.dataset.index);
-
-        // a modifier or an item asks first; the other rewards are taken right away
-        if (getGame().rewardOptions[index]?.kind === "card") {
-          confirmReward = index;
-          playSound("tap");
-          render();
-        } else {
-          playSound("place");
-          chooseReward(index);
-        }
-        break;
-      }
-      case "confirm-reward": {
-        const index = confirmReward;
-
-        confirmReward = null;
-
-        if (index !== null) {
-          playSound("place");
-          chooseReward(index);
-        }
-        break;
-      }
-      case "cancel-reward":
-        confirmReward = null;
-        playSound("tap");
-        render();
-        break;
-      case "skip":
-        playSound("tap");
-        skipReward();
-        break;
       case "buy": {
         const goldBefore = getGame().gold;
 
@@ -472,16 +430,13 @@ export function mountApp(root: HTMLElement): void {
 
   subscribe(render);
 
-  // Escape answers No in the reward popup, and closes the starting loadout popup
+  // Escape closes the starting loadout popup
   window.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") {
       return;
     }
 
-    if (confirmReward !== null) {
-      confirmReward = null;
-      render();
-    } else if (startingLoadoutOpen) {
+    if (startingLoadoutOpen) {
       startingLoadoutOpen = false;
       render();
     }

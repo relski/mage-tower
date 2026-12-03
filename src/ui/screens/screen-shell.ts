@@ -1,4 +1,4 @@
-// the shared frame of the pick, reward and shop screens: like the stage screen, they fit the
+// the shared frame of the pick and shop screens: like the stage screen, they fit the
 // screen height. A fixed top, a middle that scrolls (and keeps its place when the markup is
 // replaced, through its scroll key), and optionally buttons pinned at the bottom.
 // See ui/styles/stage-layout.css.

@@ -7,7 +7,6 @@ import { STAGES_PER_ROUND } from "../data/stages/rounds";
 import { STARTING_UNLOCKED_SLOTS } from "../data/tuning";
 import {
   applyBuy,
-  applyChooseReward,
   applyDraw,
   applyPick,
   createGame,
@@ -35,21 +34,6 @@ function runningGame(): Game {
   return game;
 }
 
-function rewardGame(): Game {
-  return {
-    ...applyPick(createGame(5), "ice"),
-    phase: "reward",
-    stage: makeState({ status: "cleared" }),
-    gold: 15,
-    rewardOptions: [
-      { kind: "card", card: hex },
-      { kind: "addNumber", value: 9 },
-      { kind: "removeUnstable" },
-      { kind: "removeLowestNumber" },
-    ],
-  };
-}
-
 function shopGame(): Game {
   return {
     ...applyPick(createGame(8), "earth"),
@@ -58,7 +42,8 @@ function shopGame(): Game {
     gold: 100,
     shopOffers: [
       { kind: "card", card: hex, price: 20 },
-      { kind: "removeUnstable", price: 15 },
+      { kind: "addNumber", value: 9, price: 20 },
+      { kind: "removeLowestNumber", price: 15 },
       { kind: "unlockSlot", slot: STARTING_UNLOCKED_SLOTS, price: 25 },
     ],
   };
@@ -127,18 +112,9 @@ describe("serializeGame and deserializeGame", () => {
     expect(restored?.loadout[1]).toBe(game.loadout[1]);
   });
 
-  it("brings back the reward screen, including a card waiting for a slot", () => {
-    const game = rewardGame();
-    // both starting slots are full, so a card reward has to wait for the player to pick a slot
-    const holding = applyChooseReward(game, 0);
-
-    expect(roundTrip(game)).toEqual(afterReload(game));
-    expect(holding.pendingCard).not.toBe(null);
-    expect(roundTrip(holding)).toEqual(afterReload(holding));
-  });
-
   it("brings back the shop, including a purchase waiting for a slot", () => {
     const game = shopGame();
+    // both starting slots are full, so a card purchase waits for the player to pick a slot
     const buying = applyBuy(game, 0);
 
     expect(roundTrip(game)).toEqual(afterReload(game));
@@ -200,7 +176,6 @@ describe("serializeGame and deserializeGame", () => {
 describe("isSaveable", () => {
   it("is true for a run in progress and false for the element pick and a lost run", () => {
     expect(isSaveable(runningGame())).toBe(true);
-    expect(isSaveable(rewardGame())).toBe(true);
     expect(isSaveable(shopGame())).toBe(true);
     expect(isSaveable(createGame(1))).toBe(false);
     expect(isSaveable({ ...runningGame(), phase: "lost" })).toBe(false);
@@ -283,29 +258,29 @@ describe("loading damaged or outdated saves", () => {
   it("rejects a stage that does not fit the screen", () => {
     expect(deserializeGame(tampered(runningGame(), (g) => { g.stage!.status = "cleared"; }))).toBe(null);
     expect(deserializeGame(tampered(runningGame(), (g) => { g.stage!.status = "failed"; }))).toBe(null);
-    expect(deserializeGame(tampered(rewardGame(), (g) => { g.stage!.status = "ready"; }))).toBe(null);
+    expect(deserializeGame(tampered(shopGame(), (g) => { g.stage!.status = "ready"; }))).toBe(null);
     expect(deserializeGame(tampered(shopGame(), (g) => { g.stage!.status = "casting"; }))).toBe(null);
   });
 
-  it("rejects damaged rewards, offers and held cards", () => {
-    expect(deserializeGame(tampered(rewardGame(), (g) => { g.rewardOptions[0] = { kind: "card", cardId: "nope" }; }))).toBe(null);
-    expect(deserializeGame(tampered(rewardGame(), (g) => { g.rewardOptions[1] = { kind: "addNumber", value: 1.5 }; }))).toBe(null);
-    expect(deserializeGame(tampered(shopGame(), (g) => { g.shopOffers[2] = { kind: "unlockSlot", slot: 9, price: 25 }; }))).toBe(null);
-    expect(deserializeGame(tampered(shopGame(), (g) => { g.shopOffers[1] = { kind: "removeUnstable", price: -5 }; }))).toBe(null);
+  it("rejects damaged offers and held cards", () => {
+    expect(deserializeGame(tampered(shopGame(), (g) => { g.shopOffers[0] = { kind: "card", cardId: "nope", price: 20 }; }))).toBe(null);
+    expect(deserializeGame(tampered(shopGame(), (g) => { g.shopOffers[1] = { kind: "addNumber", value: 1.5, price: 20 }; }))).toBe(null);
+    expect(deserializeGame(tampered(shopGame(), (g) => { g.shopOffers[1] = { kind: "addNumber", value: 5, price: 20 }; }))).toBe(null);
+    expect(deserializeGame(tampered(shopGame(), (g) => { g.shopOffers[3] = { kind: "unlockSlot", slot: 9, price: 25 }; }))).toBe(null);
+    expect(deserializeGame(tampered(shopGame(), (g) => { g.shopOffers[2] = { kind: "removeLowestNumber", price: -5 }; }))).toBe(null);
 
-    const held = { cardId: hex.id, cost: 0, source: "reward" as const, offerIndex: 0 };
+    const held = { cardId: hex.id, cost: 0, offerIndex: 0 };
 
-    // a held card only exists on the screen it came from, and must point at a real option
+    // a held card only exists in the shop, and must point at a real offer
     expect(deserializeGame(tampered(runningGame(), (g) => { g.pendingCard = held; }))).toBe(null);
-    expect(deserializeGame(tampered(shopGame(), (g) => { g.pendingCard = held; }))).toBe(null);
-    expect(deserializeGame(tampered(rewardGame(), (g) => { g.pendingCard = { ...held, offerIndex: 9 }; }))).toBe(null);
-    expect(deserializeGame(tampered(rewardGame(), (g) => { g.pendingCard = { ...held, cardId: "nope" }; }))).toBe(null);
+    expect(deserializeGame(tampered(shopGame(), (g) => { g.pendingCard = { ...held, offerIndex: 9 }; }))).toBe(null);
+    expect(deserializeGame(tampered(shopGame(), (g) => { g.pendingCard = { ...held, cardId: "nope" }; }))).toBe(null);
   });
 
-  it("accepts a held card on its own screen", () => {
-    const held = { cardId: hex.id, cost: 0, source: "reward" as const, offerIndex: 0 };
+  it("accepts a held card on the shop screen", () => {
+    const held = { cardId: hex.id, cost: 0, offerIndex: 0 };
 
-    expect(deserializeGame(tampered(rewardGame(), (g) => { g.pendingCard = held; }))).not.toBe(null);
+    expect(deserializeGame(tampered(shopGame(), (g) => { g.pendingCard = held; }))).not.toBe(null);
   });
 
   it("knows every element, so an element save from today still loads", () => {

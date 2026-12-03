@@ -100,7 +100,7 @@ pre {
   margin-top: var(--space-2);
 }
 
-/* Card buttons: the loadout slots and the reward and shop options. */
+/* Card buttons: the loadout slots and the shop options. */
 .slot,
 .choice {
   display: flex;
