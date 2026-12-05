@@ -98,11 +98,11 @@ describe("createShopOffers", () => {
   });
 
   it("prices each later slot unlock separately", () => {
+    const first = createShopOffers(loadout, STARTING_UNLOCKED_SLOTS, deck, MODIFIERS, ITEMS, 123);
     const second = createShopOffers(loadout, STARTING_UNLOCKED_SLOTS + 1, deck, MODIFIERS, ITEMS, 123);
-    const third = createShopOffers(loadout, STARTING_UNLOCKED_SLOTS + 2, deck, MODIFIERS, ITEMS, 123);
 
-    expect(second.offers.at(-1)).toEqual({ kind: "unlockSlot", slot: 3, price: SLOT_UNLOCK_PRICES[1] });
-    expect(third.offers.at(-1)).toEqual({ kind: "unlockSlot", slot: 4, price: SLOT_UNLOCK_PRICES[2] });
+    expect(first.offers.at(-1)).toEqual({ kind: "unlockSlot", slot: 3, price: SLOT_UNLOCK_PRICES[0] });
+    expect(second.offers.at(-1)).toEqual({ kind: "unlockSlot", slot: 4, price: SLOT_UNLOCK_PRICES[1] });
   });
 
   it("has one unlock price for every slot that starts locked", () => {

@@ -5,9 +5,9 @@ import type { StageConfig, StageRule } from "../../core/types";
 // Numbers are placeholders to tune with playtests and the balance simulation.
 export const BOSS_RULES = [
   { kind: "multiplierCap", max: 2 },
-  { kind: "unstableLimitDelta", value: -1 },
+  // { kind: "unstableLimitDelta", value: -1 },
   { kind: "halfValueAbove", threshold: 5 },
-  { kind: "silenceElement" },
+  // { kind: "silenceElement" },
   { kind: "armor", value: 20 },
   { kind: "extraUnstable", cards: 3 },
   { kind: "regeneration", heal: 30 },

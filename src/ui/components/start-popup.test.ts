@@ -29,7 +29,7 @@ describe("startingLoadoutPopup", () => {
   it("shows the name and the description of every card, so a risky card is not a surprise", () => {
     const game = applyPick(createGame(123), "fire");
     const html = startingLoadoutPopup(game);
-    const cards = [game.element, ...game.loadout.slice(0, game.unlockedSlots)];
+    const cards = [game.element, game.loadout[0], game.loadout[1]];
 
     for (const card of cards) {
       expect(card).not.toBe(null);

@@ -601,7 +601,8 @@ describe("reordering the loadout", () => {
 
   it("works on the shop screen too, but not on a locked slot", () => {
     expect(applySelectSlot(shopGame(), 1).selectedSlot).toBe(1);
-    expect(applySelectSlot(shopGame(), 2).selectedSlot).toBe(null);
+    expect(applySelectSlot(shopGame(), 2).selectedSlot).toBe(2);
+    expect(applySelectSlot(shopGame(), STARTING_UNLOCKED_SLOTS).selectedSlot).toBe(null);
   });
 });
 

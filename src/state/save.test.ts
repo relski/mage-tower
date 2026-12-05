@@ -114,7 +114,7 @@ describe("serializeGame and deserializeGame", () => {
 
   it("brings back the shop, including a purchase waiting for a slot", () => {
     const game = shopGame();
-    // both starting slots are full, so a card purchase waits for the player to pick a slot
+    // the starting slots are not all full, so a card purchase still waits for the player to pick a slot
     const buying = applyBuy(game, 0);
 
     expect(roundTrip(game)).toEqual(afterReload(game));
@@ -212,7 +212,7 @@ describe("loading damaged or outdated saves", () => {
   it("rejects a card in a locked slot and a wrong number of slots", () => {
     const game = runningGame();
 
-    expect(deserializeGame(tampered(game, (g) => { g.loadout[2] = hex.id; }))).toBe(null);
+    expect(deserializeGame(tampered(game, (g) => { g.loadout[STARTING_UNLOCKED_SLOTS] = hex.id; }))).toBe(null);
     expect(deserializeGame(tampered(game, (g) => { g.loadout[4] = hex.id; }))).toBe(null);
     expect(deserializeGame(tampered(game, (g) => { g.loadout.pop(); }))).toBe(null);
   });
